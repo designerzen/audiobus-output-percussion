@@ -1,0 +1,51 @@
+{
+	"name": "audiobus-output-percussion",
+	"version": "0.1.0",
+	"description": "Sample-free Web Audio percussion synthesizer, per-voice customizer, real-time studio GUI, and groove library for Audiobus",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"main": "index.ts",
+	"types": "index.ts",
+	"exports": {
+		".": "./index.ts",
+		"./synth": "./src/percussion-synth.ts",
+		"./presets": "./src/percussion-presets.ts",
+		"./recipes": "./src/percussion-recipes.ts",
+		"./buffers": "./src/percussion-buffers.ts",
+		"./dynamics": "./src/percussion-dynamics.ts",
+		"./stereo": "./src/percussion-stereo.ts",
+		"./tuning": "./src/percussion-tuning.ts",
+		"./compressor": "./src/drum-compressor.ts",
+		"./note-map": "./src/percussion-note-map.ts",
+		"./gui": "./src/gui/drum-kit-gui.ts"
+	},
+	"files": [
+		"index.ts",
+		"src",
+		"LICENSE"
+	],
+	"engines": {
+		"node": ">=22.12"
+	},
+	"packageManager": "pnpm@12.0.0",
+	"scripts": {
+		"dev": "vite --host 127.0.0.1",
+		"build": "vite build",
+		"preview": "vite preview --host 127.0.0.1",
+		"type-check": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/designerzen/audiobus-output-percussion.git"
+	},
+	"dependencies": {
+		"accessible-gadgets": "github:designerzen/accessible-gadgets"
+	},
+	"devDependencies": {
+		"happy-dom": "^20.8.9",
+		"typescript": "~7.0.2",
+		"vite": "^8.4.1",
+		"vitest": "^5.1.2"
+	}
+}
