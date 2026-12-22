@@ -3,68 +3,23 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Audiobus Percussion — Full GM Voice Lab</title>
+		<meta name="color-scheme" content="light dark" />
+		<title>Voice Lab — Audiobus Percussion</title>
+		<link rel="icon" href="data:," />
 		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
-		<main class="page-shell">
-			<header class="top-bar">
-				<div class="brand">
-					<h1>General MIDI Percussion Voice Lab</h1>
-					<p>Audition all 55+ synthesized voices at soft, medium, and loud velocities.</p>
-				</div>
-				<nav class="nav-links" aria-label="Test pages">
-					<a href="./index.html">Drum Studio</a>
-					<a href="./voices.html" aria-current="page">Full GM Voice Lab (55+ Voices)</a>
-				</nav>
-			</header>
-
-			<section class="transport-card">
-				<div class="transport-row">
-					<label class="inline-field">
-						<span>Kit</span>
-						<select id="lab-kit" class="native-select"></select>
-					</label>
-					<label class="inline-field">
-						<span>Stereo</span>
-						<select id="lab-pan" class="native-select"></select>
-					</label>
-					<label class="inline-field">
-						<span>Tuning (st)</span>
-						<input
-							id="lab-tuning"
-							class="native-range"
-							type="range"
-							min="-24"
-							max="24"
-							value="0"
-						/>
-						<output id="lab-tuning-out">0</output>
-					</label>
-					<label class="inline-field">
-						<span>Decay</span>
-						<input
-							id="lab-decay"
-							class="native-range"
-							type="range"
-							min="0.2"
-							max="2.5"
-							step="0.1"
-							value="1"
-						/>
-						<output id="lab-decay-out">1.0×</output>
-					</label>
-					<button type="button" id="lab-stop" class="btn">All Notes Off</button>
-				</div>
-				<canvas id="lab-scope" class="scope-canvas" width="900" height="76"></canvas>
-			</section>
-
-			<section
-				id="voice-grid"
-				class="voice-lab-grid"
-				aria-label="General MIDI percussion voices"
-			></section>
-		</main>
+		<header class="top-bar">
+			<div>
+				<h1>Voice Lab</h1>
+				<p>Hear every drum the synthesizer can make, soft to hard.</p>
+			</div>
+			<nav aria-label="Pages">
+				<a href="./index.html">Drum Studio</a>
+				<a href="./voices.html" aria-current="page">Voice Lab</a>
+			</nav>
+		</header>
+		<main id="lab"></main>
 		<script type="module" src="./voices.ts"></script>
 	</body>
 </html>

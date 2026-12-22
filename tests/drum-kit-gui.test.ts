@@ -1,0 +1,217 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+	compressedLevel,
+	createDrumKitGui,
+	DEFAULT_DRUM_COMPRESSOR_SETTINGS,
+	PercussionSynth,
+	type DrumKitGuiOptions
+} from "../index.ts"
+import { createMockContext } from "./mock-context.ts"
+
+const cleanups: Array<() => void> = []
+afterEach(() => {
+	for (const cleanup of cleanups.splice(0)) {
+		cleanup()
+	}
+	document.body.replaceChildren()
+})
+
+function setup({ withSynth = true } = {}) {
+	const synth = withSynth ? new PercussionSynth(createMockContext().context) : undefined
+	const options: DrumKitGuiOptions = {
+		volume: 0.6,
+		channel: 0,
+		tuning: 0,
+		decay: 1,
+		snareReverb: 0.2,
+		panningPreset: "modern",
+		kitPreset: "default"
+	}
+	const triggerPart = vi.fn()
+	const voicesChanged = vi.fn()
+	const gui = createDrumKitGui({
+		synth,
+		getOptions: () => ({ ...options }),
+		configure(patch) {
+			Object.assign(options, patch)
+			synth?.setKitPreset(options.kitPreset)
+		},
+		triggerPart,
+		voicesChanged
+	})
+	document.body.append(gui.element)
+	cleanups.push(() => {
+		gui.dispose()
+		synth?.destroy()
+	})
+	const find = <T extends HTMLElement>(selector: string) => {
+		const element = gui.element.querySelector<T>(selector)
+		if (!element) {
+			throw new Error(`Nothing matches ${selector}`)
+		}
+		return element
+	}
+	const button = (text: string) => {
+		const match = [...gui.element.querySelectorAll("button")].find(
+			({ textContent }) => textContent === text
+		)
+		if (!match) {
+			throw new Error(`No ${text} button`)
+		}
+		return match
+	}
+	const pad = (part: string) => find<HTMLButtonElement>(`.ds-pad[data-part="${part}"]`)
+	/** The gadgets are not defined in happy-dom, so send the events the real ones send. */
+	const press = (name: string, value: boolean) =>
+		find(`[aria-label="${name}"]`)
+			.closest("ui-toggle")!
+			.dispatchEvent(new CustomEvent("pressedchange", { detail: { value } }))
+	const slide = (selector: string, value: number, type: "input" | "change") => {
+		const slider = Object.assign(find(selector), { value })
+		slider.dispatchEvent(new Event(type, { bubbles: true }))
+	}
+	return {
+		synth: synth!,
+		options,
+		gui,
+		find,
+		button,
+		pad,
+		press,
+		slide,
+		triggerPart,
+		voicesChanged
+	}
+}
+
+describe("Drum Studio", () => {
+	it("plays and selects from the pads, then cleans up", () => {
+		const { gui, pad, find, triggerPart } = setup()
+		expect(gui.element.querySelectorAll(".ds-pad")).toHaveLength(12)
+		pad("snare").click()
+		expect(triggerPart).toHaveBeenCalledWith("snare", 38, 100)
+		expect(find(".ds-sound-name").textContent).toBe("Snare")
+		expect(pad("snare").getAttribute("aria-current")).toBe("true")
+		gui.selectPart("metalHit")
+		expect(pad("metalHit").dataset.selected).toBe("true")
+		gui.dispose()
+		expect(gui.element.isConnected).toBe(false)
+	})
+
+	it("mutes and solos the synth from the gadgets' own events", () => {
+		const { synth, pad, press } = setup()
+		press("Mute Kick", true)
+		expect(synth.getVoiceCustomization("kick")).toEqual({ mute: true })
+		expect(pad("kick").dataset.muted).toBe("true")
+		press("Mute Kick", false)
+		expect(synth.getAllVoiceCustomizations()).toEqual({})
+		press("Solo Kick", true)
+		expect(pad("snare").dataset.silent).toBe("true")
+		expect(pad("kick").dataset.silent).toBe("false")
+	})
+
+	it("changes the sound while a slider moves and saves once it settles", () => {
+		const { synth, slide, voicesChanged, find } = setup()
+		slide('.ds-sound ag-slider[label="Tune"]', 3, "input")
+		slide('.ds-sound ag-slider[label="Tune"]', 5, "input")
+		expect(synth.getVoiceCustomization("kick").tuning).toBe(5)
+		expect(find('.ds-sound ag-slider[label="Tune"]').hasAttribute("data-edited")).toBe(true)
+		expect(voicesChanged).not.toHaveBeenCalled()
+		slide('.ds-sound ag-slider[label="Tune"]', 5, "change")
+		expect(voicesChanged).toHaveBeenCalledOnce()
+	})
+
+	it("undoes and redoes drum edits and kit settings without losing focus", () => {
+		const { synth, options, slide, button, press, find } = setup()
+		press("Mute Kick", true)
+		slide('[name="tuning"]', 7, "change")
+		button("Undo").focus()
+		button("Undo").click()
+		expect(options.tuning).toBe(0)
+		expect(synth.getVoiceCustomization("kick").mute).toBe(true)
+		button("Undo").click()
+		expect(synth.getAllVoiceCustomizations()).toEqual({})
+		expect(button("Undo").getAttribute("aria-disabled")).toBe("true")
+		expect(document.activeElement).toBe(button("Undo"))
+		for (const _ of [1, 2]) {
+			find(".ds-pad").dispatchEvent(
+				new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true })
+			)
+		}
+		expect(options.tuning).toBe(7)
+		expect(synth.getVoiceCustomization("kick").mute).toBe(true)
+	})
+
+	it("resets every drum in one undoable step", () => {
+		const { synth, button, press } = setup()
+		press("Mute Kick", true)
+		press("Solo Snare", true)
+		button("Reset all sounds").click()
+		expect(synth.getAllVoiceCustomizations()).toEqual({})
+		button("Undo").click()
+		expect(synth.getAllVoiceCustomizations()).toEqual({
+			kick: { mute: true },
+			snare: { solo: true }
+		})
+	})
+
+	it("loads a kit file and explains one it cannot read", async () => {
+		const { synth, options, find } = setup()
+		const load = async (text: string) => {
+			const file = new File([text], "mine.json")
+			find("ui-file-input").dispatchEvent(
+				new CustomEvent("valuechange", { detail: { value: [file] } })
+			)
+			await vi.waitFor(() => expect(find(".ds-status").textContent).toContain("mine.json"))
+		}
+		await load(
+			JSON.stringify({ kitPreset: "909", tuning: 4, voices: { kick: { level: 0.5 } } })
+		)
+		expect(options).toMatchObject({ kitPreset: "909", tuning: 4 })
+		expect(synth.getVoiceCustomization("kick")).toEqual({ level: 0.5 })
+		find(".ds-status").textContent = ""
+		await load("not json")
+		expect(find(".ds-status").textContent).toContain("is not a drum kit")
+		expect(synth.getVoiceCustomization("kick")).toEqual({ level: 0.5 })
+	})
+
+	it("keeps the pads and kit settings when another device makes the sound", () => {
+		const { gui, pad, slide, options, triggerPart } = setup({ withSynth: false })
+		pad("clap").click()
+		expect(triggerPart).toHaveBeenCalledWith("clap", 39, 100)
+		expect(pad("clap").dataset.active).toBe("true")
+		slide('[name="tuning"]', 2, "change")
+		expect(options.tuning).toBe(2)
+		expect(gui.element.querySelector(".ds-mixer")).toBeNull()
+	})
+
+	it("reports a kit that fails to play", () => {
+		const { pad, find, triggerPart } = setup()
+		triggerPart.mockImplementation(() => {
+			throw new Error("Audio is unavailable")
+		})
+		pad("kick").click()
+		expect(find(".ds-status").textContent).toBe("Audio is unavailable")
+	})
+})
+
+describe("compressor curve", () => {
+	it("leaves quiet levels alone, applies the ratio above the knee and never jumps", () => {
+		const settings = {
+			...DEFAULT_DRUM_COMPRESSOR_SETTINGS,
+			compressorThreshold: -30,
+			compressorRatio: 4,
+			compressorKnee: 10,
+			compressorMakeupGain: 0
+		}
+		expect(compressedLevel(-40, settings)).toBe(-40)
+		expect(compressedLevel(-8, settings) - compressedLevel(-12, settings)).toBeCloseTo(1)
+		for (const edge of [-30, -20]) {
+			expect(compressedLevel(edge + 1e-6, settings)).toBeCloseTo(
+				compressedLevel(edge, settings),
+				4
+			)
+		}
+	})
+})

@@ -3,80 +3,30 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Audiobus Percussion Studio — Real-Time Drum Customizer</title>
+		<meta name="color-scheme" content="light dark" />
+		<title>Drum Studio — Audiobus Percussion</title>
+		<link rel="icon" href="data:," />
 		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
-		<main class="page-shell">
-			<header class="top-bar">
-				<div class="brand">
-					<h1>Audiobus Percussion Studio</h1>
-					<p>
-						Sample-free Web Audio drum synthesizer with per-voice synthesis customizer,
-						stereo kit panning, and 92 groove patterns.
-					</p>
-				</div>
-				<nav class="nav-links" aria-label="Test pages">
-					<a href="./index.html" aria-current="page">Drum Studio</a>
-					<a href="./voices.html">Full GM Voice Lab (55+ Voices)</a>
-				</nav>
-			</header>
-
-			<section class="transport-card" aria-label="Groove audition transport">
-				<div class="transport-row">
-					<button type="button" id="play-toggle" class="btn primary">Play Groove</button>
-					<button type="button" id="fill-btn" class="btn">Request Fill</button>
-					<label class="inline-field">
-						<span>Groove</span>
-						<select id="groove-select" class="native-select"></select>
-					</label>
-					<label class="inline-field">
-						<span>BPM</span>
-						<input
-							id="bpm-range"
-							class="native-range"
-							type="range"
-							min="60"
-							max="190"
-							value="112"
-						/>
-						<output id="bpm-out">112</output>
-					</label>
-					<label class="inline-field">
-						<span>Feel</span>
-						<input
-							id="feel-range"
-							class="native-range"
-							type="range"
-							min="0"
-							max="1"
-							step="0.05"
-							value="1"
-						/>
-						<output id="feel-out">100%</output>
-					</label>
-					<label class="inline-field">
-						<span>Swing</span>
-						<input
-							id="swing-range"
-							class="native-range"
-							type="range"
-							min="0"
-							max="0.45"
-							step="0.01"
-							value="0"
-						/>
-						<output id="swing-out">0%</output>
-					</label>
-					<button type="button" id="export-btn" class="btn">Export Kit JSON</button>
-					<button type="button" id="import-btn" class="btn">Import Kit JSON</button>
-				</div>
-				<div class="step-leds" id="step-leds" aria-hidden="true"></div>
-				<canvas id="scope" class="scope-canvas" width="900" height="76"></canvas>
-			</section>
-
-			<div id="studio-mount"></div>
-		</main>
+		<header class="top-bar">
+			<div>
+				<h1>Drum Studio</h1>
+				<p>A drum kit made entirely of synthesis. Play it, then reshape every sound.</p>
+			</div>
+			<nav aria-label="Pages">
+				<a href="./index.html" aria-current="page">Drum Studio</a>
+				<a href="./voices.html">Voice Lab</a>
+			</nav>
+		</header>
+		<main id="studio"></main>
+		<footer>
+			<p>
+				Play the kit with <kbd>1</kbd>–<kbd>0</kbd>, <kbd>Q</kbd> and <kbd>W</kbd>; hold
+				<kbd>Shift</kbd> to hit harder. <kbd>Space</kbd> starts the groove. <kbd>Ctrl</kbd>
+				<kbd>Z</kbd> undoes a change. Double-click a slider to reset it.
+			</p>
+		</footer>
 		<script type="module" src="./studio.ts"></script>
 	</body>
 </html>

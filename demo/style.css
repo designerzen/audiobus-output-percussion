@@ -1,12 +1,15 @@
 :root {
-	color-scheme: dark;
-	--col-surface-sunken: #0c0e14;
-	--col-surface-raised: #151924;
-	--col-fg: #f1f5f9;
-	--col-muted: #94a3b8;
-	--col-line: #273043;
-	--col-accent: #f97316;
-	--font-ui: "Inter", system-ui, -apple-system, sans-serif;
+	color-scheme: light dark;
+	--col-page: light-dark(oklch(94.5% 0.006 70), oklch(17% 0.006 70));
+	--col-surface-raised: light-dark(oklch(99% 0.003 70), oklch(22% 0.007 70));
+	--col-surface-sunken: light-dark(oklch(96% 0.005 70), oklch(18.5% 0.006 70));
+	--col-fg: light-dark(oklch(24% 0.01 70), oklch(95% 0.004 70));
+	--col-muted: light-dark(oklch(44% 0.012 70), oklch(76% 0.01 70));
+	--col-line: light-dark(oklch(86% 0.008 70), oklch(33% 0.008 70));
+	--col-line-strong: light-dark(oklch(58% 0.01 70), oklch(60% 0.01 70));
+	--col-accent: light-dark(oklch(48% 0.13 50), oklch(82% 0.13 72));
+	--col-on-accent: light-dark(oklch(99% 0 0), oklch(18% 0.02 70));
+	--font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 * {
@@ -14,19 +17,17 @@
 }
 
 body {
-	margin: 0;
-	background: radial-gradient(circle at top, #182032 0%, #0b0d13 55%);
+	margin: 0 auto;
+	max-inline-size: 84rem;
+	padding: clamp(0.75rem, 2.5vw, 1.75rem);
 	color: var(--col-fg);
+	background: var(--col-page);
 	font-family: var(--font-ui);
-	min-height: 100vh;
+	line-height: 1.5;
 }
 
-.page-shell {
-	max-width: 1180px;
-	margin: 0 auto;
-	padding: 1.25rem;
-	display: grid;
-	gap: 1rem;
+html {
+	background: var(--col-page);
 }
 
 .top-bar {
@@ -34,166 +35,250 @@ body {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
-	padding-bottom: 0.75rem;
-	border-bottom: 1px solid var(--col-line);
+	gap: 0.75rem 2rem;
+	margin-block-end: 1.1rem;
 }
 
-.brand h1 {
+.top-bar h1 {
 	margin: 0;
-	font-size: 1.35rem;
+	font-size: 1.75rem;
+	font-weight: 700;
+	line-height: 1.15;
 	letter-spacing: -0.02em;
 }
 
-.brand p {
-	margin: 0.2rem 0 0;
-	font-size: 0.85rem;
+.top-bar p,
+footer p {
+	margin: 0.25rem 0 0;
+	max-inline-size: 65ch;
+	font-size: 0.9375rem;
 	color: var(--col-muted);
 }
 
-.nav-links {
+nav {
 	display: flex;
-	gap: 0.5rem;
-	flex-wrap: wrap;
+	gap: 0.25rem;
 }
 
-.nav-links a {
+nav a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 44px;
+	padding-inline: 0.9rem;
 	color: var(--col-fg);
+	font-weight: 550;
 	text-decoration: none;
-	font-size: 0.84rem;
-	padding: 0.4rem 0.75rem;
-	border-radius: 999px;
-	border: 1px solid var(--col-line);
-	background: var(--col-surface-raised);
+	border-block-end: 2px solid transparent;
 }
 
-.nav-links a[aria-current="page"] {
+nav a:hover {
+	border-color: var(--col-line-strong);
+}
+
+nav a[aria-current="page"] {
 	border-color: var(--col-accent);
-	background: color-mix(in srgb, var(--col-accent) 18%, var(--col-surface-raised));
+}
+
+:focus-visible {
+	outline: 2px solid var(--col-accent);
+	outline-offset: 2px;
+}
+
+footer {
+	margin-block-start: 1.25rem;
+}
+
+footer p {
+	line-height: 1.9;
+}
+
+kbd {
+	padding: 0.1rem 0.4rem;
+	font: inherit;
+	font-size: 0.8125rem;
 	font-weight: 600;
-}
-
-.transport-card {
+	color: var(--col-fg);
 	background: var(--col-surface-raised);
-	border: 1px solid var(--col-line);
-	border-radius: 14px;
-	padding: 0.9rem;
-	display: grid;
-	gap: 0.85rem;
+	border: 1px solid var(--col-line-strong);
+	border-radius: 4px;
 }
 
-.transport-row {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem;
+/* The page already sets the margins. */
+.drum-studio .ds-layout {
+	padding: 0;
+}
+
+.groove {
+	display: grid;
+	gap: 0.9rem;
+	margin-block-end: 0.75rem;
+}
+
+.groove-controls,
+.lab-controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: 0.85rem 1.5rem;
+	align-items: end;
+}
+
+.groove ag-slider {
+	max-inline-size: 21.9rem;
+}
+
+.drum-studio .ds-button.primary {
+	min-inline-size: 8.5rem;
+	color: var(--col-on-accent);
+	background: var(--col-accent);
+	border-color: var(--col-accent);
+}
+
+.pattern-summary {
+	margin: 0 0 0 0.4rem;
+	font-size: 0.8125rem;
+	color: var(--col-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.pattern-scroll {
+	overflow-x: auto;
+}
+
+.pattern {
+	display: grid;
+	gap: 3px;
+	min-inline-size: calc(6.5rem + var(--steps) * 0.7rem);
+}
+
+.lane {
+	--ds-voice: light-dark(oklch(47% 0.13 var(--ds-hue)), oklch(80% 0.13 var(--ds-hue)));
+	display: grid;
+	grid-template-columns: 6.5rem repeat(var(--steps), minmax(0, 1fr));
+	gap: 3px;
 	align-items: center;
 }
 
-.scope-canvas {
-	width: 100%;
-	height: 76px;
-	border-radius: 10px;
-	background: #080a0f;
-	border: 1px solid var(--col-line);
-	display: block;
+.lane-name {
+	position: sticky;
+	inset-inline-start: 0;
+	z-index: 1;
+	padding-inline-end: 0.5rem;
+	overflow: hidden;
+	font-size: 0.8125rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: var(--col-surface-raised);
 }
 
-.step-leds {
-	display: grid;
-	grid-template-columns: repeat(16, 1fr);
-	gap: 4px;
-}
-
-.step-led {
-	height: 10px;
+.step {
+	block-size: 1.15rem;
 	border-radius: 3px;
-	background: #1e2536;
-	transition: background 60ms ease;
+	background: color-mix(
+		in oklab,
+		var(--ds-voice) calc(var(--hit) * 100%),
+		var(--col-surface-sunken)
+	);
+	border: 1px solid transparent;
 }
 
-.step-led.beat {
-	background: #2b354b;
+.step[data-beat] {
+	border-color: var(--col-line);
 }
 
-.step-led.active {
-	background: var(--col-accent);
-	box-shadow: 0 0 10px var(--col-accent);
+.step[data-now] {
+	border-color: var(--col-fg);
 }
 
-.voice-lab-grid {
+.voice-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-	gap: 0.7rem;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+	gap: 0.75rem;
 }
 
 .voice-card {
-	background: var(--col-surface-raised);
-	border: 1px solid var(--col-line);
-	border-radius: 10px;
-	padding: 0.75rem;
 	display: grid;
-	gap: 0.5rem;
+	gap: 0.7rem;
 }
 
-.voice-card h3 {
-	margin: 0;
-	font-size: 0.92rem;
+.voice-head {
 	display: flex;
-	justify-content: space-between;
 	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
 }
 
-.voice-card small {
+.voice-head h2 {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 650;
+}
+
+.voice-head span {
+	font-size: 0.8125rem;
 	color: var(--col-muted);
-	font-weight: 500;
-	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
 }
 
-.btn {
+.voice-wave {
+	display: block;
+	inline-size: 100%;
+	block-size: 4.5rem;
+	fill: var(--ds-voice);
 	background: var(--col-surface-sunken);
-	color: var(--col-fg);
-	border: 1px solid var(--col-line);
-	border-radius: 8px;
-	padding: 0.42rem 0.78rem;
-	font-size: 0.82rem;
-	cursor: pointer;
+	border-radius: 6px;
 }
 
-.btn:hover {
-	border-color: var(--col-accent);
+.voice-actions {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 0.4rem;
 }
 
-.btn.primary {
-	background: var(--col-accent);
-	color: #0b0d13;
-	border-color: var(--col-accent);
-	font-weight: 700;
-}
-
-select.native-select,
-input.native-range {
-	accent-color: var(--col-accent);
-}
-
-select.native-select {
-	background: var(--col-surface-sunken);
-	color: var(--col-fg);
-	border: 1px solid var(--col-line);
-	border-radius: 8px;
-	padding: 0.38rem 0.6rem;
-	font-size: 0.82rem;
-}
-
-.inline-field {
+.voice-actions .ds-button {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.45rem;
-	font-size: 0.82rem;
-	color: var(--col-muted);
+	justify-content: center;
+	padding-inline: 0.3rem;
+	text-decoration: none;
 }
 
-.inline-field output {
-	color: var(--col-fg);
-	font-variant-numeric: tabular-nums;
-	min-width: 2.8rem;
+@supports (color: color-contrast(white vs black, white)) {
+	body {
+		color: color-contrast(var(--col-page) vs var(--col-fg), white, black to AA);
+	}
+
+	.top-bar p,
+	footer p {
+		color: color-contrast(
+			var(--col-page) vs var(--col-muted),
+			var(--col-fg),
+			white,
+			black to AA
+		);
+	}
+
+	.pattern-summary,
+	.voice-head span {
+		color: color-contrast(
+			var(--col-surface-raised) vs var(--col-muted),
+			var(--col-fg),
+			white,
+			black to AA
+		);
+	}
+
+	kbd,
+	.lane-name {
+		color: color-contrast(var(--col-surface-raised) vs var(--col-fg), white, black to AA);
+	}
+
+	.drum-studio .ds-button.primary {
+		color: color-contrast(var(--col-accent) vs var(--col-on-accent), white, black to AA);
+	}
+}
+
+@media (forced-colors: active) {
+	.step[data-now] {
+		border-color: Highlight;
+	}
 }

@@ -1,130 +1,162 @@
 import {
+	createWaveform,
 	DRUM_KIT_PRESETS,
-	GENERAL_MIDI_PERCUSSION_NOTES,
-	PERCUSSION_PANNING_PRESETS,
-	PercussionSynth,
-	type DrumKitPresetId,
-	type PercussionPanningPresetId
+	DRUM_PAD_GROUPS,
+	EXTENDED_DRUM_PADS,
+	getVoiceHue,
+	isDrumKitPresetId,
+	VoicePreviews,
+	type DrumPadDefinition,
+	type VoiceWaveform
 } from "../index.ts"
+import { installDrumKitStyle } from "../src/gui/drum-kit-style.ts"
+import {
+	createButton,
+	createSegmented,
+	createSelect,
+	createSlider,
+	make
+} from "../src/gui/gadgets.ts"
+import { createDemoKit } from "./kit.ts"
 
-let context: AudioContext | undefined
-let synth: PercussionSynth | undefined
-let analyser: AnalyserNode | undefined
+const ALL = "all"
+const STRIKES = [
+	["Soft", 45],
+	["Medium", 90],
+	["Hard", 127]
+] as const
 
-const kitSelect = document.getElementById("lab-kit") as HTMLSelectElement
-const panSelect = document.getElementById("lab-pan") as HTMLSelectElement
-const tuningRange = document.getElementById("lab-tuning") as HTMLInputElement
-const tuningOut = document.getElementById("lab-tuning-out") as HTMLOutputElement
-const decayRange = document.getElementById("lab-decay") as HTMLInputElement
-const decayOut = document.getElementById("lab-decay-out") as HTMLOutputElement
-const stopBtn = document.getElementById("lab-stop") as HTMLButtonElement
-const grid = document.getElementById("voice-grid") as HTMLElement
+installDrumKitStyle()
+const kit = createDemoKit()
+const { signal } = new AbortController()
+const waveforms = new Map<string, (waveform: VoiceWaveform) => void>()
+const previews = new VoicePreviews(
+	() => kit.synth,
+	() => ({ tuning: kit.options.tuning, decay: kit.options.decay }),
+	(part, waveform) => waveforms.get(part)?.(waveform)
+)
 
-for (const preset of DRUM_KIT_PRESETS) {
-	const opt = document.createElement("option")
-	opt.value = preset.id
-	opt.textContent = preset.title
-	kitSelect.append(opt)
-}
-for (const preset of PERCUSSION_PANNING_PRESETS) {
-	const opt = document.createElement("option")
-	opt.value = preset.id
-	opt.textContent = preset.title
-	panSelect.append(opt)
-}
-
-function ensureAudio() {
-	if (!context) {
-		context = new AudioContext()
-		analyser = context.createAnalyser()
-		analyser.fftSize = 1024
-		analyser.connect(context.destination)
-		synth = new PercussionSynth(context, analyser)
-		synth.setVolume(0.75)
-		synth.setSnareReverb(0.2)
-		startScope(analyser)
-	}
-	if (context.state === "suspended") {
-		void context.resume()
-	}
-	return { context, synth: synth! }
-}
-
-kitSelect.addEventListener("change", () => {
-	ensureAudio().synth.setKitPreset(kitSelect.value as DrumKitPresetId)
-})
-panSelect.addEventListener("change", () => {
-	ensureAudio().synth.setPanningPreset(panSelect.value as PercussionPanningPresetId)
-})
-tuningRange.addEventListener("input", () => {
-	tuningOut.textContent = tuningRange.value
-})
-decayRange.addEventListener("input", () => {
-	decayOut.textContent = `${Number(decayRange.value).toFixed(1)}×`
-})
-stopBtn.addEventListener("click", () => synth?.allNotesOff())
-
-for (const [part, note] of Object.entries(GENERAL_MIDI_PERCUSSION_NOTES)) {
-	const card = document.createElement("article")
-	card.className = "voice-card"
-	const heading = document.createElement("h3")
-	heading.textContent = part.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())
-	const meta = document.createElement("small")
-	meta.textContent = `MIDI ${note}`
-	heading.append(meta)
-
-	const row = document.createElement("div")
-	row.className = "drum-studio-actions"
-	for (const [label, velocity] of [
-		["Soft", 0.35],
-		["Med", 0.72],
-		["Loud", 1]
-	] as const) {
-		const btn = document.createElement("button")
-		btn.type = "button"
-		btn.className = label === "Loud" ? "btn primary" : "btn"
-		btn.textContent = label
-		btn.addEventListener("click", () => {
-			const { context: ctx, synth: active } = ensureAudio()
-			active.trigger({
-				part,
-				velocity,
-				triggerAt: ctx.currentTime,
-				lengthScale: Number(decayRange.value),
-				tuningNote: 69 + 12 * Math.log2(42 / 440) + Number(tuningRange.value)
-			})
-		})
-		row.append(btn)
-	}
-	card.append(heading, row)
-	grid.append(card)
-}
-
-function startScope(node: AnalyserNode): void {
-	const canvas = document.getElementById("lab-scope") as HTMLCanvasElement
-	const ctx = canvas.getContext("2d")
-	if (!ctx) {
-		return
-	}
-	const data = new Uint8Array(node.fftSize)
-	const draw = () => {
-		requestAnimationFrame(draw)
-		node.getByteTimeDomainData(data)
-		ctx.fillStyle = "#080a0f"
-		ctx.fillRect(0, 0, canvas.width, canvas.height)
-		ctx.strokeStyle = "#38bdf8"
-		ctx.lineWidth = 2
-		ctx.beginPath()
-		const stepX = canvas.width / data.length
-		for (let i = 0; i < data.length; i++) {
-			const y = (data[i] / 255) * canvas.height
-			if (i === 0) {
-				ctx.moveTo(0, y)
+/** Draws only what is on screen, so the page opens fast with every drum listed. */
+const visible = new Set<string>()
+const watcher = new IntersectionObserver(
+	(entries) => {
+		for (const { target, isIntersecting } of entries) {
+			const { part } = (target as HTMLElement).dataset
+			if (isIntersecting) {
+				visible.add(part!)
+				previews.request(part!)
 			} else {
-				ctx.lineTo(i * stepX, y)
+				visible.delete(part!)
 			}
 		}
-		ctx.stroke()
+	},
+	{ rootMargin: "200px" }
+)
+kit.onChange(() => {
+	for (const part of visible) {
+		previews.request(part)
 	}
-	draw()
+})
+
+const createCard = ({ part, name, note }: DrumPadDefinition) => {
+	const waveform = createWaveform("voice-wave")
+	waveforms.set(part, waveform.set)
+	const edit = make("a", "ds-button", "Edit")
+	edit.href = `./index.html#voice=${part}`
+	edit.setAttribute("aria-label", `Edit ${name} in the Drum Studio`)
+	const card = make(
+		"article",
+		"voice-card ds-card",
+		make("div", "voice-head", make("h2", "", name), make("span", "", `MIDI ${note}`)),
+		waveform.element,
+		make(
+			"div",
+			"voice-actions",
+			...STRIKES.map(([label, velocity]) => {
+				const button = createButton(label, () => void kit.play(part, velocity), signal)
+				button.setAttribute("aria-label", `${label} ${name}`)
+				return button
+			}),
+			edit
+		)
+	)
+	card.dataset.part = part
+	card.dataset.hue = ""
+	card.style.setProperty("--ds-hue", String(getVoiceHue(part)))
+	watcher.observe(card)
+	return card
 }
+const cards = EXTENDED_DRUM_PADS.map((pad) => ({ pad, card: createCard(pad) }))
+
+const groups = createSegmented(
+	"Drum group",
+	[
+		{ name: "All", value: ALL },
+		...DRUM_PAD_GROUPS.map(({ id, label }) => ({ name: label, value: id }))
+	],
+	ALL,
+	(group) => {
+		for (const { pad, card } of cards) {
+			card.hidden = group !== ALL && pad.group !== group
+		}
+	}
+)
+const kitSelect = createSelect(
+	"Kit character",
+	DRUM_KIT_PRESETS.map(({ id, title }) => ({ name: title, value: id })),
+	kit.options.kitPreset,
+	(value) => {
+		if (isDrumKitPresetId(value) && value !== kit.options.kitPreset) {
+			kit.configure({ kitPreset: value })
+		}
+	}
+)
+const tuning = createSlider({
+	label: "Tuning",
+	value: 0,
+	min: -24,
+	max: 24,
+	step: 1,
+	unit: "st",
+	onInput: (value) => kit.configure({ tuning: value }),
+	onReset() {
+		kit.configure({ tuning: 0 })
+		tuning.set(0)
+	}
+})
+const decay = createSlider({
+	label: "Decay",
+	value: 100,
+	min: 20,
+	max: 250,
+	step: 5,
+	unit: "%",
+	onInput: (value) => kit.configure({ decay: value / 100 }),
+	onReset() {
+		kit.configure({ decay: 1 })
+		decay.set(100)
+	}
+})
+const controls = make(
+	"section",
+	"groove ds-card",
+	make("div", "lab-controls", kitSelect.element, tuning.element, decay.element),
+	make(
+		"div",
+		"ds-row",
+		groups.element,
+		createButton("Stop all sound", () => kit.synth.allNotesOff(), signal)
+	)
+)
+controls.setAttribute("aria-label", "Kit")
+
+document
+	.getElementById("lab")!
+	.append(
+		make(
+			"div",
+			"drum-studio",
+			controls,
+			make("div", "voice-grid", ...cards.map(({ card }) => card))
+		)
+	)

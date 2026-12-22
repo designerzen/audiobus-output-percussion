@@ -23,6 +23,8 @@ import {
 	generateTriangleImpulse,
 	getSharedScrapeNoiseBuffer
 } from "./percussion-buffers.ts"
+import { applyVoiceParameters } from "./voice-parameters.ts"
+import type { VoiceCustomization } from "./percussion-types.ts"
 
 export type EnvelopeScheduler = (parameter: AudioParam) => void
 type RegisterVoice = (
@@ -99,7 +101,16 @@ export class PercussionRecipes {
 		this.buffers.clear()
 	}
 
-	trigger(part: string, at: number, velocity: number, scale: number, pitch: number): void {
+	trigger(
+		part: string,
+		at: number,
+		velocity: number,
+		scale: number,
+		pitch: number,
+		custom?: Readonly<VoiceCustomization>
+	): void {
+		const customised = <T extends object>(preset: T | undefined): T | undefined =>
+			preset && applyVoiceParameters(part, preset, custom)
 		const oscillator = (type: OscillatorType, from: number, to = from, bend = 0) => {
 			const source = this.context.createOscillator()
 			source.type = type
@@ -177,7 +188,7 @@ export class PercussionRecipes {
 			}
 		}
 
-		const clack = CLACK_PRESETS[part]
+		const clack = customised(CLACK_PRESETS[part])
 		if (clack) {
 			for (const frequency of clack.ratios) {
 				play(
@@ -193,9 +204,10 @@ export class PercussionRecipes {
 			}
 			return
 		}
-		const clap = CLAP_PRESETS[part]
+		const clap = customised(CLAP_PRESETS[part])
 		if (clap) {
 			const brightness = 0.7 + velocity * 0.3
+			const spread = clap.burstSpread ?? 1
 			const source = noise()
 			const nodes = [
 				filter("bandpass", clap.bandpass * brightness, clap.bandpassQ),
@@ -210,20 +222,23 @@ export class PercussionRecipes {
 				const peak = positive(velocity * clap.noiseLevel)
 				gain.setValueAtTime(FLOOR, at)
 				for (const offset of clap.burstOffsets) {
-					const start = at + Math.min(length, offset * scale)
+					const start = at + Math.min(length, offset * spread * scale)
 					gain.setValueAtTime(peak, start)
 					gain.exponentialRampToValueAtTime(
 						positive(peak * clap.burstFloor),
 						Math.min(at + length, start + clap.burstDecay * scale)
 					)
 				}
-				const tail = Math.min(length, (clap.burstOffsets.at(-1)! + clap.burstDecay) * scale)
+				const tail = Math.min(
+					length,
+					(clap.burstOffsets.at(-1)! * spread + clap.burstDecay) * scale
+				)
 				gain.setValueAtTime(positive(peak * clap.tailLevel), at + tail)
 				gain.exponentialRampToValueAtTime(FLOOR, at + length)
 			})
 			return
 		}
-		const tom = TOM_PRESETS[part]
+		const tom = customised(TOM_PRESETS[part])
 		if (tom) {
 			const length = tom.length * scale
 			const dynamics = this.tomDynamics(part, at, velocity)
@@ -253,11 +268,27 @@ export class PercussionRecipes {
 				velocity,
 				dynamics.pitchAttack
 			)
-			play(triangle, [], ringLength, dynamics.ringGain, tom.attack, tom.decay, tom.sustain)
-			play(sine, [], bodyLength, dynamics.bodyGain, tom.attack, tom.decay, tom.sustain)
+			play(
+				triangle,
+				[],
+				ringLength,
+				dynamics.ringGain * (tom.shellLevel ?? 1),
+				tom.attack,
+				tom.decay,
+				tom.sustain
+			)
+			play(
+				sine,
+				[],
+				bodyLength,
+				dynamics.bodyGain * (tom.bodyLevel ?? 1),
+				tom.attack,
+				tom.decay,
+				tom.sustain
+			)
 			return
 		}
-		const hand = HAND_DRUM_PRESETS[part]
+		const hand = customised(HAND_DRUM_PRESETS[part])
 		if (hand) {
 			const length = hand.length * scale
 			play(
@@ -297,7 +328,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const friction = FRICTION_DRUM_PRESETS[part]
+		const friction = customised(FRICTION_DRUM_PRESETS[part])
 		if (friction) {
 			const length = friction.length * scale
 			for (const [type, ratio, level] of [
@@ -326,7 +357,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const whistle = WHISTLE_PRESETS[part]
+		const whistle = customised(WHISTLE_PRESETS[part])
 		if (whistle) {
 			const length = whistle.length * scale
 			for (const [ratio, level] of [
@@ -359,7 +390,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const electronic = ELECTRONIC_PERCUSSION_PRESETS[part]
+		const electronic = customised(ELECTRONIC_PERCUSSION_PRESETS[part])
 		if (electronic) {
 			const length = electronic.length * scale
 			for (const [ratio, level] of [
@@ -388,7 +419,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const scrape = SCRAPE_PRESETS[part]
+		const scrape = customised(SCRAPE_PRESETS[part])
 		if (scrape) {
 			const length = Math.max(0.015, scrape.length * scale)
 			const source = noise(getSharedScrapeNoiseBuffer(this.context))
@@ -427,7 +458,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const triangle = TRIANGLE_PRESETS[part]
+		const triangle = customised(TRIANGLE_PRESETS[part])
 		if (triangle) {
 			const frequency = triangle.frequency * cents(vary(triangle.pitchVariation))
 			const length = triangle.length * scale * (1 + vary(triangle.lengthVariation))
@@ -459,7 +490,7 @@ export class PercussionRecipes {
 			})
 			return
 		}
-		const chime = CHIME_PRESETS[part]
+		const chime = customised(CHIME_PRESETS[part])
 		if (chime) {
 			chime.partialRatios.forEach((ratio, index) => {
 				play(
@@ -475,7 +506,7 @@ export class PercussionRecipes {
 			})
 			return
 		}
-		const jingle = JINGLE_PRESETS[part]
+		const jingle = customised(JINGLE_PRESETS[part])
 		if (jingle) {
 			const offsets = jingle.collisionOffsets ?? [0]
 			jingle.frequencies.forEach((frequency, index) => {
@@ -505,7 +536,7 @@ export class PercussionRecipes {
 			)
 			return
 		}
-		const bell = COWBELL_PRESETS[part]
+		const bell = customised(COWBELL_PRESETS[part])
 		if (bell) {
 			const fundamental = bell.fundamental * cents(vary(bell.pitchVariation))
 			const length =
@@ -542,7 +573,7 @@ export class PercussionRecipes {
 			})
 			return
 		}
-		const cymbal = HIHAT_PRESETS[part]
+		const cymbal = customised(HIHAT_PRESETS[part])
 		if (cymbal) {
 			const source = this.context.createBufferSource()
 			source.buffer = this.cymbalBuffer(part, cymbal, pitch)
@@ -577,7 +608,7 @@ export class PercussionRecipes {
 			})
 			return
 		}
-		const shaker = SHAKER_PRESETS[part]
+		const shaker = customised(SHAKER_PRESETS[part])
 		if (shaker) {
 			const density = velocity < 0.34 ? 0.28 : velocity < 0.68 ? 0.62 : 1
 			const buffers = this.shakerBuffers(part, shaker, density)

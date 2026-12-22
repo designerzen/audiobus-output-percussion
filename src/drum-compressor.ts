@@ -67,3 +67,22 @@ export const DEFAULT_DRUM_COMPRESSOR_SETTINGS: Readonly<DrumCompressorSettings> 
 	compressorRelease: DRUM_COMPRESSOR_PARAMETERS.compressorRelease.initial,
 	compressorMakeupGain: DRUM_COMPRESSOR_PARAMETERS.compressorMakeupGain.initial
 }
+
+/** Bounds a saved or edited patch; anything missing or malformed keeps its `current` value. */
+export function sanitizeDrumCompressor(
+	patch: Readonly<Partial<DrumCompressorSettings>>,
+	current: Readonly<DrumCompressorSettings> = DEFAULT_DRUM_COMPRESSOR_SETTINGS
+): DrumCompressorSettings {
+	const next = { ...current }
+	if (typeof patch.compressorEnabled === "boolean") {
+		next.compressorEnabled = patch.compressorEnabled
+	}
+	for (const [name, { min, max }] of Object.entries(DRUM_COMPRESSOR_PARAMETERS)) {
+		const key = name as keyof typeof DRUM_COMPRESSOR_PARAMETERS
+		const value = patch[key]
+		if (typeof value === "number" && Number.isFinite(value)) {
+			next[key] = Math.min(max, Math.max(min, value))
+		}
+	}
+	return next
+}

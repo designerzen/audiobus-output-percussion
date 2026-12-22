@@ -1,75 +1,12 @@
-// @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest"
-import { createDrumKitGui, PercussionSynth } from "../index.ts"
-
-function createMockContext() {
-	const parameter = () => ({
-		value: 0,
-		setValueAtTime: vi.fn(),
-		linearRampToValueAtTime: vi.fn(),
-		exponentialRampToValueAtTime: vi.fn(),
-		setTargetAtTime: vi.fn(),
-		cancelScheduledValues: vi.fn()
-	})
-	const node = () => ({ connect: vi.fn(), disconnect: vi.fn() })
-	const sources: Array<
-		ReturnType<typeof node> & {
-			frequency: ReturnType<typeof parameter>
-			start: ReturnType<typeof vi.fn>
-			stop: ReturnType<typeof vi.fn>
-		}
-	> = []
-	const context = {
-		currentTime: 5,
-		sampleRate: 48000,
-		destination: node(),
-		createGain: () => ({ ...node(), gain: parameter() }),
-		createDynamicsCompressor: () => ({
-			...node(),
-			threshold: parameter(),
-			ratio: parameter(),
-			knee: parameter(),
-			attack: parameter(),
-			release: parameter()
-		}),
-		createBuffer: (_c: number, length: number) => ({
-			getChannelData: () => new Float32Array(length)
-		}),
-		createOscillator: () => {
-			const osc = {
-				...node(),
-				frequency: parameter(),
-				start: vi.fn(),
-				stop: vi.fn(),
-				type: "sine"
-			}
-			sources.push(osc)
-			return osc
-		},
-		createBufferSource: () => {
-			const src = {
-				...node(),
-				frequency: parameter(),
-				buffer: null,
-				start: vi.fn(),
-				stop: vi.fn()
-			}
-			sources.push(src)
-			return src
-		},
-		createBiquadFilter: () => ({
-			...node(),
-			frequency: parameter(),
-			Q: parameter(),
-			type: "highpass"
-		}),
-		createWaveShaper: () => ({ ...node(), curve: null, oversample: "none" }),
-		createStereoPanner: () => ({ ...node(), pan: parameter() }),
-		createDelay: () => ({ ...node(), delayTime: parameter() }),
-		createConvolver: () => ({ ...node(), buffer: null, normalize: true })
-	}
-	return { context: context as unknown as AudioContext, sources }
-}
+import {
+	DRUM_KIT_PRESETS,
+	EXTENDED_DRUM_PADS,
+	GENERAL_MIDI_PERCUSSION_NOTES,
+	getVoiceParameters,
+	PercussionSynth
+} from "../index.ts"
+import { createMockContext } from "./mock-context.ts"
 
 describe("audiobus-output-percussion", () => {
 	it("supports real-time per-voice customization, mute/solo, and preset snapshot round-trip", () => {
@@ -113,33 +50,65 @@ describe("audiobus-output-percussion", () => {
 		restored.destroy()
 	})
 
-	it("renders the real-time Drum Studio GUI, selects voices, and disposes cleanly", () => {
-		const { context } = createMockContext()
-		const synth = new PercussionSynth(context)
-		const triggerPart = vi.fn()
-		const configure = vi.fn()
-		const gui = createDrumKitGui({
-			synth,
-			getOptions: () => ({
-				volume: 0.6,
-				channel: 0,
-				tuning: 0,
-				decay: 1,
-				snareReverb: 0.2,
-				panningPreset: "modern",
-				kitPreset: "default"
-			}),
-			configure,
-			triggerPart
-		})
-		document.body.append(gui.element)
-		const pads = gui.element.querySelectorAll<HTMLButtonElement>('button[title*="(MIDI "]')
-		expect(pads).toHaveLength(12)
-		pads[1].click()
-		expect(triggerPart).toHaveBeenCalledWith("snare", 38, 100)
-		expect(gui.element.textContent).toContain("Voice Customizer — Snare")
-		gui.dispose()
-		expect(gui.element.isConnected).toBe(false)
+	it("gives every voice one pad and starts every parameter inside its own range", () => {
+		const parts = EXTENDED_DRUM_PADS.map(({ part }) => part)
+		expect(new Set(parts).size).toBe(parts.length)
+		expect(parts.filter((part) => !(part in GENERAL_MIDI_PERCUSSION_NOTES))).toEqual([])
+		const synth = new PercussionSynth(createMockContext().context)
+		for (const { id } of DRUM_KIT_PRESETS) {
+			synth.setKitPreset(id)
+			for (const part of parts) {
+				const defaults = synth.getVoiceDefaults(part)
+				const specs = getVoiceParameters(part)
+				expect(specs.length, part).toBeGreaterThan(0)
+				for (const { key, min, max } of specs) {
+					expect(defaults[key], `${id} ${part} ${key}`).toBeGreaterThanOrEqual(min)
+					expect(defaults[key], `${id} ${part} ${key}`).toBeLessThanOrEqual(max)
+				}
+			}
+		}
+		synth.destroy()
+	})
+
+	it("reads synthesis defaults from the selected kit and forgets cleared edits", () => {
+		const synth = new PercussionSynth(createMockContext().context)
+		const before = synth.getVoiceDefaults("kick")
+		synth.setKitPreset("909")
+		expect(synth.getVoiceDefaults("kick")).not.toEqual(before)
+		synth.setVoiceCustomization("hatClosed", { pan: -0.5 })
+		expect(synth.getVoicePan("hatClosed")).toBe(-0.5)
+		synth.setVoiceCustomization("hatClosed", { pan: undefined })
+		expect(synth.getAllVoiceCustomizations()).toEqual({})
+		synth.destroy()
+	})
+
+	it("ignores unknown ids and bounds numbers in a damaged kit file", () => {
+		const synth = new PercussionSynth(createMockContext().context)
+		const file = {
+			kitPreset: "nope",
+			voices: { kick: { level: 99, tuning: "high", bogus: 1 }, snare: null },
+			compressor: { compressorRatio: Number.NaN, compressorThreshold: -900 }
+		}
+		synth.importPreset(file as never)
+		expect(synth.getKitPreset()).toBe("default")
+		expect(synth.getAllVoiceCustomizations()).toEqual({ kick: { level: 2 } })
+		expect(synth.getCompressor().compressorRatio).toBeGreaterThanOrEqual(1)
+		expect(synth.getCompressor().compressorThreshold).toBeGreaterThanOrEqual(-100)
+		synth.destroy()
+	})
+
+	it("reports accepted hits only, until the listener is removed", () => {
+		const synth = new PercussionSynth(createMockContext().context)
+		const heard = vi.fn()
+		const stop = synth.onHit(heard)
+		synth.setVoiceCustomization("kick", { mute: true })
+		synth.trigger({ part: "kick", velocity: 1, triggerAt: 6 })
+		expect(heard).not.toHaveBeenCalled()
+		synth.trigger({ part: "snare", velocity: 0.5, triggerAt: 6 })
+		expect(heard).toHaveBeenCalledWith("snare", 0.5, 6)
+		stop()
+		synth.trigger({ part: "snare", velocity: 0.5, triggerAt: 7 })
+		expect(heard).toHaveBeenCalledOnce()
 		synth.destroy()
 	})
 })

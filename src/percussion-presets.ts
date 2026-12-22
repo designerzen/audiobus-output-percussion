@@ -673,6 +673,8 @@ export interface ClapOptions {
 	bandpassQ: number
 	noiseLevel: number
 	burstOffsets: number[]
+	/** Multiplies the gaps between the individual hands. */
+	burstSpread?: number
 	burstDecay: number
 	burstFloor: number
 	tailLevel: number
@@ -689,7 +691,7 @@ export const CLAP_PRESETS: Readonly<Record<string, ClapOptions>> = {
 		name: "Finger Snap",
 		velocity: 1,
 		length: 0.12,
-		highpass: 6,
+		highpass: 700,
 		bandpass: 1400,
 		bandpassQ: 0.8,
 		noiseLevel: 0.72,
@@ -742,6 +744,8 @@ export interface TomOptions {
 	sineApex: number
 	sineSustain: number
 	sineEnd: number
+	bodyLevel?: number
+	shellLevel?: number
 	triggerAt: number
 }
 
@@ -1644,6 +1648,15 @@ export const COWBELL_PRESETS: Readonly<Record<string, CowbellOptions>> = {
 		triggerAt: 0
 	}
 }
+
+/** The two square-wave modes and falling filter of the GM cowbell. */
+export const COWBELL_VOICE = Object.freeze({
+	name: "Cowbell",
+	startFrequency: 800,
+	endFrequency: 540,
+	bandpassStart: 1000,
+	bandpassEnd: 680
+})
 
 export interface HihatOptions {
 	name: string

@@ -31,3 +31,6 @@ export function getSnareTonicRatio(triEnd: number, tonic?: number): number {
 	}
 	return getNearestPitchClassRatio(triEnd, wrapPitchClass(tonic + 7))
 }
+
+/** The `tuningNote` that plays the kit `semitones` away from its original tuning (a 42 Hz kick). */
+export const getKitTuningNote = (semitones = 0): number => frequencyToNoteNumber(42) + semitones
