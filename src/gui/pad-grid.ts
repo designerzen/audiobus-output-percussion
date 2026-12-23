@@ -61,7 +61,7 @@ export function createPadGrid(studio: DrumStudio): PadGrid {
 	const createPad = ({ part, name, note, group }: DrumPadDefinition, index: number) => {
 		const waveform = createWaveform("ds-pad-wave")
 		const flags = make("span", "ds-pad-flags")
-		const foot = make("span", "ds-pad-foot", make("span", "", String(note)), flags)
+		const foot = make("span", "ds-pad-foot", flags)
 		const key = group === "core" ? host.padKeys?.[index] : undefined
 		if (key) {
 			foot.append(make("kbd", "", key.toUpperCase()))

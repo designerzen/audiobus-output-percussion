@@ -1,14 +1,17 @@
 import { PercussionRecipes, type EnvelopeScheduler } from "./percussion-recipes.ts"
 import { getSharedNoiseBuffer } from "./percussion-buffers.ts"
 import {
-	COWBELL_VOICE,
 	DEFAULT_DRUM_KIT_PRESET,
 	getDrumKitPreset,
 	isDrumKitPresetId,
+	type DrumKitPresetId
+} from "./drum-kits.ts"
+import { CHARACTER_HEADROOM, createCharacterCurve, type KitCharacter } from "./kit-character.ts"
+import {
+	COWBELL_VOICE,
 	HAT_VOICE_PRESETS,
 	KICK_PRESETS,
 	SNARE_PRESETS,
-	type DrumKitPresetId,
 	type HatVoiceOptions,
 	type KickOptions,
 	type SnareOptions
@@ -45,6 +48,7 @@ import {
 	applyVoiceParameters,
 	getVoiceLength,
 	getVoiceParameterDefaults,
+	getVoicePreset,
 	sanitizeVoicePatch
 } from "./voice-parameters.ts"
 import { generateRoomImpulse } from "./room-impulse.ts"
@@ -121,10 +125,9 @@ export class PercussionSynth implements IPercussionOutput {
 	private panningPreset: PercussionPanningPresetId = DEFAULT_PERCUSSION_PANNING_PRESET
 	private kitPreset: DrumKitPresetId = DEFAULT_DRUM_KIT_PRESET
 	private compressorSettings: DrumCompressorSettings = { ...DEFAULT_DRUM_COMPRESSOR_SETTINGS }
-	private resolvedKick: KickOptions = KICK_PRESETS.kick
-	private resolvedSnare: SnareOptions = SNARE_PRESETS.snare
-	private resolvedHatClosed: HatVoiceOptions = HAT_VOICE_PRESETS.hatClosed
-	private resolvedHatOpen: HatVoiceOptions = HAT_VOICE_PRESETS.hatOpen
+	/** The active kit's complete version of every part it reshapes. */
+	private readonly kitVoices = new Map<string, object>()
+	private characterNodes: AudioNode[] = []
 
 	constructor(
 		private readonly context: AudioContext,
@@ -212,11 +215,58 @@ export class PercussionSynth implements IPercussionOutput {
 
 	setKitPreset(presetId: DrumKitPresetId): void {
 		const preset = getDrumKitPreset(presetId)
+		if (preset.id === this.kitPreset) {
+			return
+		}
 		this.kitPreset = preset.id
-		this.resolvedKick = { ...KICK_PRESETS.kick, ...preset.kick }
-		this.resolvedSnare = { ...SNARE_PRESETS.snare, ...preset.snare }
-		this.resolvedHatClosed = { ...HAT_VOICE_PRESETS.hatClosed, ...preset.hatClosed }
-		this.resolvedHatOpen = { ...HAT_VOICE_PRESETS.hatOpen, ...preset.hatOpen }
+		this.kitVoices.clear()
+		for (const [part, voice] of Object.entries(preset.voices)) {
+			this.kitVoices.set(part, { ...getVoicePreset(part), ...voice })
+		}
+		this.recipes.forgetBuffers()
+		this.applyCharacter(preset.character)
+	}
+
+	/** Puts the kit's converters and preamp in front of the bus, or takes them out again. */
+	private applyCharacter(character: Readonly<KitCharacter> | undefined): void {
+		const wanted =
+			character &&
+			typeof this.context.createWaveShaper === "function" &&
+			typeof this.context.createBiquadFilter === "function"
+		if (!wanted && this.characterNodes.length === 0) {
+			return
+		}
+		this.input.disconnect()
+		for (const node of this.characterNodes) {
+			node.disconnect()
+		}
+		this.characterNodes = []
+		let last: AudioNode = this.input
+		const append = <T extends AudioNode>(node: T): T => {
+			last.connect(node)
+			last = node
+			this.characterNodes.push(node)
+			return node
+		}
+		if (wanted) {
+			append(this.context.createGain()).gain.value = 1 / CHARACTER_HEADROOM
+			append(this.context.createWaveShaper()).curve = createCharacterCurve(character)
+			append(this.context.createGain()).gain.value = CHARACTER_HEADROOM
+			if (character.bandwidth) {
+				// Two sections make a fourth-order Butterworth, close to a sampler's output filter.
+				for (const q of [-5.33, 2.32]) {
+					const filter = append(this.context.createBiquadFilter())
+					filter.type = "lowpass"
+					filter.frequency.value = Math.min(
+						this.context.sampleRate * 0.45,
+						character.bandwidth
+					)
+					filter.Q.value = q
+				}
+			}
+		}
+		last.connect(this.dry)
+		last.connect(this.compressor)
 	}
 
 	getKitPreset(): DrumKitPresetId {
@@ -383,19 +433,8 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 	}
 
-	private kitVoice(part: string): object | undefined {
-		switch (part) {
-			case "kick":
-				return this.resolvedKick
-			case "snare":
-				return this.resolvedSnare
-			case "hatClosed":
-				return this.resolvedHatClosed
-			case "hatOpen":
-				return this.resolvedHatOpen
-			default:
-				return undefined
-		}
+	private kitVoice<T extends object>(part: string): T | undefined {
+		return this.kitVoices.get(part) as T | undefined
 	}
 
 	private isSnareFamily(part: string): boolean {
@@ -647,24 +686,19 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 
 		if (part === "kick" || part === "kickAcoustic") {
-			const base = part === "kick" ? this.resolvedKick : KICK_PRESETS.kickAcoustic
+			const base = this.kitVoice<KickOptions>(part) ?? KICK_PRESETS[part]
 			const preset = applyVoiceParameters(part, base, custom)
 			this.triggerKick(part, preset, at, velocity, scale, pitchScale)
 			return
 		}
 		if (part === "snare" || part === "snareElectric") {
-			const base = part === "snare" ? this.resolvedSnare : SNARE_PRESETS.snareElectric
+			const base = this.kitVoice<SnareOptions>(part) ?? SNARE_PRESETS[part]
 			const preset = applyVoiceParameters(part, base, custom)
 			this.triggerSnare(part, preset, at, velocity, scale, pitchScale)
 			return
 		}
 		if (part === "hatClosed" || part === "hatOpen" || part === "hatPedal") {
-			const base =
-				part === "hatClosed"
-					? this.resolvedHatClosed
-					: part === "hatOpen"
-						? this.resolvedHatOpen
-						: HAT_VOICE_PRESETS.hatPedal
+			const base = this.kitVoice<HatVoiceOptions>(part) ?? HAT_VOICE_PRESETS[part]
 			const preset = applyVoiceParameters(part, base, custom)
 			this.triggerHat(part, preset, at, velocity, scale, pitchScale)
 			return
@@ -673,7 +707,7 @@ export class PercussionSynth implements IPercussionOutput {
 			this.triggerCowbell(part, at, velocity, scale, pitchScale)
 			return
 		}
-		this.recipes.trigger(part, at, velocity, scale, pitchScale, custom)
+		this.recipes.trigger(part, at, velocity, scale, pitchScale, custom, this.kitVoice(part))
 	}
 
 	/** The family shares one panner, so once any member has its own pan each hit sets the position. */
@@ -1031,8 +1065,12 @@ export class PercussionSynth implements IPercussionOutput {
 		scale: number,
 		pitchScale: number
 	): void {
-		const voice = applyVoiceParameters(part, COWBELL_VOICE, this.customVoices.get(part))
-		const duration = Math.max(0.02, 0.4 * scale)
+		const voice = applyVoiceParameters(
+			part,
+			this.kitVoice<typeof COWBELL_VOICE>(part) ?? COWBELL_VOICE,
+			this.customVoices.get(part)
+		)
+		const duration = Math.max(0.02, voice.length * scale)
 		const nyquist = this.context.sampleRate * 0.45
 		const bandpass = this.context.createBiquadFilter()
 		bandpass.type = "bandpass"
@@ -1048,7 +1086,7 @@ export class PercussionSynth implements IPercussionOutput {
 			source.connect(bandpass)
 			return source
 		})
-		this.voiceGroup(oscillators, [bandpass], part, at, velocity * 0.2, duration)
+		this.voiceGroup(oscillators, [bandpass], part, at, velocity * voice.outputGain, duration)
 	}
 
 	private voiceGroup(
@@ -1131,6 +1169,10 @@ export class PercussionSynth implements IPercussionOutput {
 	destroy(): void {
 		this.allNotesOff()
 		this.recipes.destroy()
+		for (const node of this.characterNodes) {
+			node.disconnect()
+		}
+		this.characterNodes = []
 		if (this.snareSaturation) {
 			for (const node of this.snareSaturation.nodes) {
 				node.disconnect()

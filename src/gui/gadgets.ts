@@ -199,6 +199,92 @@ export function createSelect(
 	}
 }
 
+export interface SearchChoice {
+	readonly name: string
+	readonly value: string
+	/** Words that should find it without being shown. */
+	readonly keywords?: readonly string[]
+}
+
+const SEARCH_SELECT_STYLE = `@layer search-select {
+	ag-combobox.search-select .combobox-row { display: flex; gap: 0.25rem; align-items: stretch; }
+	ag-combobox.search-select ui-combobox-content { max-block-size: min(26rem, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+	ag-combobox.search-select ui-combobox-group { display: block; }
+	ag-combobox.search-select ui-combobox-group-label {
+		display: block; position: sticky; inset-block-start: -6px; z-index: 1; padding: 0.5rem 0.75rem 0.25rem;
+		font-size: 0.75rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase;
+		color: var(--ag-text-muted, currentColor); background: var(--ag-surface, Canvas);
+	}
+}`
+
+/** Adds a stylesheet to the page the first time something needs it. */
+export function installStyle(id: string, css: string): void {
+	if (!document.getElementById(id)) {
+		const style = make("style", "", css)
+		style.id = id
+		document.head.append(style)
+	}
+}
+
+/** A long list in named groups that narrows as you type. Groups with no match hide. */
+export function createSearchSelect(
+	label: string,
+	groups: ReadonlyArray<{ readonly name: string; readonly choices: readonly SearchChoice[] }>,
+	selected: string,
+	change: (value: string) => void,
+	{ placeholder = "Search", empty = "Nothing matches." } = {}
+): ChoiceControl {
+	load(() => import("accessible-gadgets/src/components/combobox"))
+	installStyle("search-select-style", SEARCH_SELECT_STYLE)
+	const input = make("input")
+	input.placeholder = placeholder
+	const caption = make("ui-combobox-label", "", make("label", "", label))
+	caption.setAttribute("as-child", "")
+	const open = make("button")
+	open.type = "button"
+	open.setAttribute("aria-label", `Show every ${label.toLowerCase()}`)
+	const list = make(
+		"ui-combobox-list",
+		"",
+		...groups.map(({ name, choices }) =>
+			make(
+				"ui-combobox-group",
+				"",
+				make("ui-combobox-group-label", "", name),
+				...choices.map((choice) => {
+					const tick = make("ui-combobox-item-indicator", "", "✓")
+					tick.setAttribute("aria-hidden", "true")
+					const item = make("ui-combobox-item", "", make("span", "", choice.name), tick)
+					item.setAttribute("value", choice.value)
+					item.setAttribute("label", choice.name)
+					if (choice.keywords?.length) {
+						item.setAttribute("keywords", choice.keywords.join(","))
+					}
+					return item
+				})
+			)
+		)
+	)
+	const control = make(
+		"ui-combobox",
+		"",
+		caption,
+		make(
+			"div",
+			"combobox-row",
+			make("ui-combobox-input", "", input),
+			make("ui-combobox-trigger", "", open)
+		),
+		make("ui-combobox-content", "", make("ui-combobox-empty", "", empty), list)
+	) as GadgetElement<{ value: string }>
+	control.setAttribute("default-value", selected)
+	onChoice(control, change)
+	return {
+		element: make("ag-combobox", "search-select", control, liveStatus()),
+		set: choiceSetter("ui-combobox", control)
+	}
+}
+
 export function createSegmented(
 	label: string,
 	choices: ReadonlyArray<{ name: string; value: string }>,

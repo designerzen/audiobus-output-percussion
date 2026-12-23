@@ -49,6 +49,7 @@ export function createMockContext() {
 			const src = {
 				...node(),
 				frequency: parameter(),
+				playbackRate: parameter(),
 				buffer: null,
 				start: vi.fn(),
 				stop: vi.fn()

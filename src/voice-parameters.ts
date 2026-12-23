@@ -234,9 +234,6 @@ export const VOICE_CHANNEL_LIMITS = Object.freeze({
 })
 export type VoiceChannelKey = keyof typeof VOICE_CHANNEL_LIMITS
 
-/** The cowbell engine has a fixed ring rather than a preset length. */
-const COWBELL_LENGTH = 0.4
-
 type PresetTable = Readonly<Record<string, object>>
 const FAMILY_PRESETS: ReadonlyArray<readonly [VoiceFamily, PresetTable]> = [
 	["kick", KICK_PRESETS],
@@ -266,6 +263,11 @@ for (const [family, presets] of FAMILY_PRESETS) {
 			VOICES.set(part, { family, preset })
 		}
 	}
+}
+
+/** The part's own preset, before any kit or customization. */
+export function getVoicePreset(part: string): object | undefined {
+	return VOICES.get(part)?.preset
 }
 
 export function getVoiceFamily(part: string): VoiceFamily | undefined {
@@ -345,6 +347,5 @@ export function sanitizeVoicePatch(
 
 /** Seconds the part rings for at its preset's own decay. */
 export function getVoiceLength(part: string, preset?: object): number {
-	const length = ((preset ?? VOICES.get(part)?.preset) as { length?: number } | undefined)?.length
-	return length ?? COWBELL_LENGTH
+	return ((preset ?? VOICES.get(part)?.preset) as { length?: number } | undefined)?.length ?? 0
 }

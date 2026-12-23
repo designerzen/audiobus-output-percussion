@@ -245,14 +245,19 @@ export function createSoundPanel(studio: DrumStudio): SoundPanel {
 			facts.textContent = `MIDI ${pad?.note ?? "–"}`
 			wave.setAttribute("aria-label", `Play ${drum}`)
 			element.style.setProperty("--ds-hue", String(getVoiceHue(part)))
+			const head = make("div", "ds-sound-head", make("div", "ds-sound-title", name, facts))
 			const row = make(
 				"div",
 				"ds-row",
-				...STRIKES.map(([text, velocity]) =>
-					createButton(text, () => studio.play(part, velocity), signal)
+				make(
+					"div",
+					"ds-cluster",
+					...STRIKES.map(([text, velocity]) =>
+						createButton(text, () => studio.play(part, velocity), signal)
+					)
 				)
 			)
-			element.replaceChildren(make("div", "ds-sound-head", name, facts), wave, row)
+			element.replaceChildren(head, wave, row)
 			if (!synth) {
 				wave.hidden = true
 				element.append(
@@ -264,16 +269,29 @@ export function createSoundPanel(studio: DrumStudio): SoundPanel {
 				)
 				return
 			}
+			head.append(
+				make(
+					"div",
+					"ds-cluster",
+					createButton("Randomise", randomise, signal, "quiet"),
+					createButton("Reset sound", reset, signal, "quiet")
+				)
+			)
 			row.append(
-				createVoiceToggle("mute", "Mute", drum),
-				createVoiceToggle("solo", "Solo", drum),
-				make("span", "ds-gap"),
-				createButton("Randomise", randomise, signal),
-				createButton("Reset sound", reset, signal)
+				make(
+					"div",
+					"ds-cluster",
+					createVoiceToggle("mute", "Mute", drum),
+					createVoiceToggle("solo", "Solo", drum)
+				)
 			)
 			element.append(
-				createGroup("In the kit", channelSliders()),
-				createGroup("Synthesis", synthesisSliders())
+				make(
+					"div",
+					"ds-groups",
+					createGroup("In the kit", channelSliders()),
+					createGroup("Synthesis", synthesisSliders())
+				)
 			)
 		},
 		setWaveform(shape) {
@@ -293,7 +311,7 @@ export function createSoundPanel(studio: DrumStudio): SoundPanel {
 				return
 			}
 			for (const animation of cursor.getAnimations()) {
-				animation.cancel()
+				animation.finish()
 			}
 			cursor.animate(
 				[

@@ -49,10 +49,16 @@ const GUI_CSS = `
 .ds-layout { display: grid; gap: 0.75rem; padding: 0.75rem; }
 .ds-card { background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); padding: 0.85rem; min-inline-size: 0; }
 
-.ds-bar { display: grid; gap: 0.85rem 1.25rem; align-items: end; grid-template-columns: minmax(0, 1fr); }
-.ds-bar-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.ds-status { flex: 1 1 14rem; min-inline-size: 0; font-size: 0.8125rem; color: var(--ds-muted); }
-.ds-meter { position: relative; grid-column: 1 / -1; block-size: 6px; border-radius: 3px; background: var(--ds-surface); overflow: hidden; }
+.ds-bar { display: grid; gap: 0.85rem 1.25rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.ds-bar-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding-block-start: 0.75rem; border-block-start: 1px solid var(--ds-line); }
+.ds-cluster { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* Just under the width where the slider becomes one row, so every label stays above its track. */
+.ds-output { display: grid; gap: 0.35rem; min-inline-size: 0; max-inline-size: 21.9rem; }
+/* The kit is the biggest decision on the page, so it reads first. */
+.drum-studio .kit-picker input { block-size: var(--ds-target); padding-block: 0; font-size: 1.125rem; font-weight: 650; }
+.drum-studio .kit-picker .kit-about { color: var(--ds-muted); }
+.ds-status { flex: 1 1 6rem; min-inline-size: 0; font-size: 0.8125rem; color: var(--ds-muted); }
+.ds-meter { position: relative; block-size: 6px; border-radius: 3px; background: var(--ds-surface); overflow: hidden; }
 .ds-meter > span { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); background: linear-gradient(90deg, var(--ds-accent) 78%, var(--col-danger, #ff6b5e) 92%); }
 
 .ds-button {
@@ -64,6 +70,9 @@ const GUI_CSS = `
 .ds-button:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ds-accent); }
 .ds-button:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(1px); }
 .ds-button[aria-disabled="true"], .ds-button:disabled { cursor: default; color: var(--ds-muted); border-style: dashed; border-color: var(--ds-line); }
+.ds-button.quiet { background: none; border-color: transparent; color: var(--ds-muted); }
+.ds-button.quiet:hover:not(:disabled, [aria-disabled="true"]) { color: var(--ds-text); background: var(--ds-surface); }
+.ds-button.quiet[aria-disabled="true"] { border-color: transparent; opacity: 0.55; }
 .ds-file, .ds-file ui-file-input { display: block; }
 /* The gadgets style their buttons in a cascade layer, which any host rule for \`button\` beats. */
 .drum-studio :is(ag-toggle, ag-file, ag-select, ag-tabs) button {
@@ -75,6 +84,12 @@ const GUI_CSS = `
 .drum-studio :is(ag-toggle, ag-file, ag-select) button:hover { border-color: var(--ag-accent); }
 .drum-studio ag-select button { display: flex; justify-content: space-between; align-items: center; inline-size: 100%; font-size: 1rem; font-weight: 400; text-align: start; }
 .drum-studio ag-select label { font-size: 0.875rem; font-weight: 550; }
+.drum-studio ag-combobox label { font-size: 0.875rem; font-weight: 550; }
+.drum-studio ag-combobox ui-combobox-trigger > button {
+	margin: 0; box-shadow: none; transform: none; color: var(--ds-text); background: var(--ds-surface);
+	border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small);
+}
+.drum-studio ag-combobox ui-combobox-trigger > button:hover { border-color: var(--ag-accent); }
 .drum-studio ag-toggle button[aria-pressed="true"] { color: var(--ag-on-accent); background: var(--ag-accent); border-color: var(--ag-accent); }
 .drum-studio ag-tabs ui-tabs-tab > button { padding: 0.6rem 1rem; margin-block-end: -1px; color: var(--ds-muted); background: none; border: 0; border-block-end: 3px solid transparent; border-radius: 0; }
 .drum-studio ag-tabs ui-tabs-tab > button:hover { color: var(--ds-text); }
@@ -98,10 +113,11 @@ const GUI_CSS = `
 .ds-pad::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ds-voice); opacity: 0; transition: opacity 320ms ease-out; }
 .ds-pad[data-active="true"]::before { opacity: calc(0.1 + var(--ds-hit) * 0.3); transition-duration: 0ms; }
 .ds-pad:hover { border-color: var(--ds-voice); }
-.ds-pad[data-selected="true"] { border-color: var(--ds-voice); box-shadow: inset 0 0 0 1px var(--ds-voice); }
+.ds-pad[data-selected="true"] { background: color-mix(in oklab, var(--ds-voice) 24%, var(--ds-surface)); border-color: var(--ds-voice); box-shadow: inset 0 0 0 1px var(--ds-voice); }
+.ds-pad[data-selected="true"] .ds-pad-wave { opacity: 0.9; }
 .ds-pad-name { font-size: 0.875rem; font-weight: 600; line-height: 1.2; }
-.ds-pad-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; min-block-size: 1.25rem; font-size: 0.75rem; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
-.ds-pad-flags { display: flex; gap: 0.25rem; align-items: center; }
+.ds-pad-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.35rem; min-block-size: 1.25rem; font-size: 0.75rem; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
+.ds-pad-flags { margin-inline-end: auto; display: flex; gap: 0.25rem; align-items: center; }
 .ds-flag { min-inline-size: 1.2rem; padding: 0 0.25rem; text-align: center; font-size: 0.6875rem; font-weight: 700; line-height: 1.2rem; border-radius: 3px; color: var(--ds-on-voice); background: var(--ds-voice); }
 .ds-flag[data-flag="edited"] { min-inline-size: 0; inline-size: 0.5rem; block-size: 0.5rem; padding: 0; border-radius: 50%; }
 .ds-pad kbd { font: inherit; font-weight: 600; padding: 0 0.3rem; border: 1px solid var(--ds-line-strong); border-radius: 3px; color: var(--ds-text); }
@@ -111,7 +127,8 @@ const GUI_CSS = `
 
 .ds-editor ag-tabs ui-tabs-list { margin-block-start: -0.35rem; }
 .ds-sound { display: grid; gap: 0.9rem; --ag-accent: var(--ds-voice); --ag-on-accent: var(--ds-on-voice); --ag-accent-soft: color-mix(in oklab, var(--ds-voice) 16%, transparent); }
-.ds-sound-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.ds-sound-title { display: grid; gap: 0.2rem; }
+.ds-sound-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; }
 .ds-sound-name { margin: 0; font-size: 1.5rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; }
 .ds-facts { margin: 0; font-size: 0.8125rem; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
 .ds-wave {
@@ -123,12 +140,16 @@ const GUI_CSS = `
 .ds-wave svg { position: absolute; inset: 8% 0; inline-size: 100%; block-size: 84%; fill: var(--ds-voice); }
 .ds-wave-cursor { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 100%; border-inline-start: 2px solid var(--ds-text); opacity: 0; pointer-events: none; }
 .ds-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.ds-row > .ds-gap { flex: 1 1 0; }
-.ds-group { display: grid; gap: 0.7rem; padding-block-start: 0.85rem; border-block-start: 1px solid var(--ds-line); }
+.ds-sound > .ds-row { justify-content: space-between; }
+.ds-groups { display: grid; gap: 1.25rem 2rem; align-items: start; }
+.ds-group { display: grid; gap: 0.6rem; padding-block-start: 0.85rem; border-block-start: 1px solid var(--ds-line); min-inline-size: 0; }
 .ds-group > h4 { margin: 0; font-size: 0.875rem; font-weight: 650; color: var(--ds-text); }
-.ds-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.85rem 1.25rem; align-items: start; }
+.ds-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.6rem 1.25rem; align-items: start; }
 .drum-studio ag-slider::part(unit) { font-size: 0.8125rem; }
-.ds-bar > ag-slider, .ds-params > ag-slider { max-inline-size: 21.9rem; }
+/* The steppers keep their full target but step back, so the track and its value lead. */
+.drum-studio ag-slider::part(step-button) { color: var(--ds-muted); background: none; border-color: transparent; }
+.drum-studio ag-slider::part(step-button):hover { color: var(--ds-text); background: var(--ds-surface); border-color: var(--ds-line-strong); }
+.ds-params > ag-slider { max-inline-size: 21.9rem; }
 .ds-params > [data-edited]::part(label)::after { content: ""; display: inline-block; inline-size: 0.5rem; block-size: 0.5rem; margin-inline-start: 0.4rem; border-radius: 50%; background: var(--ag-accent); }
 
 .ds-mixer { display: grid; gap: 0.35rem; }
@@ -147,11 +168,23 @@ const GUI_CSS = `
 .ds-curve line { stroke: var(--ds-line-strong); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .ds-reduction { margin: 0; font-size: 0.8125rem; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
 
+@container drum-studio (max-width: 25rem) {
+	/* Too narrow for one line, so each set of buttons fills its own. */
+	.ds-row > .ds-cluster { flex: 1 1 100%; }
+	.ds-row > .ds-cluster > * { flex: 1 1 0; }
+	.ds-row ag-toggle button { inline-size: 100%; }
+}
 @container drum-studio (min-width: 40rem) {
-	.ds-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.ds-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.ds-bar > .kit-picker { grid-column: 1 / -1; }
+	.ds-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.ds-groups .ds-params { grid-template-columns: minmax(0, 1fr); }
+	.ds-pad-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 	.ds-comp { grid-template-columns: 13rem minmax(0, 1fr); }
 }
 @container drum-studio (min-width: 60rem) {
+	.ds-bar { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); gap: 0.85rem 2rem; }
+	.ds-bar > .kit-picker { grid-column: auto; }
 	.ds-main { grid-template-columns: minmax(20rem, 5fr) minmax(0, 8fr); }
 	.ds-pads { position: sticky; inset-block-start: 0.75rem; }
 	.ds-pad-grid { grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); }
@@ -165,7 +198,9 @@ const GUI_CSS = `
 	.drum-studio ag-tabs ui-tabs-tab > button[aria-selected="true"] { color: color-contrast(var(--ds-card) vs var(--ds-accent), var(--ds-text), white, black to AA); }
 	.ds-flag { color: color-contrast(var(--ds-voice) vs var(--ds-on-voice), white, black to AA); }
 	.ds-card { color: color-contrast(var(--ds-card) vs var(--ds-text), white, black to AA); }
-	.ds-status, .ds-hint, .ds-facts, .ds-reduction { color: color-contrast(var(--ds-card) vs var(--ds-muted), var(--ds-text), white, black to AA); }
+	.ds-button.quiet { color: color-contrast(var(--ds-card) vs var(--ds-muted), var(--ds-text), white, black to AA); }
+	.ds-button.quiet:hover { color: color-contrast(var(--ds-surface) vs var(--ds-text), white, black to AA); }
+	.drum-studio .kit-picker .kit-about, .ds-status, .ds-hint, .ds-facts, .ds-reduction { color: color-contrast(var(--ds-card) vs var(--ds-muted), var(--ds-text), white, black to AA); }
 }
 @media (prefers-reduced-motion: reduce) {
 	.ds-pad::before { transition-duration: 120ms; }

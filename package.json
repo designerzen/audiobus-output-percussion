@@ -10,6 +10,7 @@
 		".": "./index.ts",
 		"./synth": "./src/percussion-synth.ts",
 		"./presets": "./src/percussion-presets.ts",
+		"./kits": "./src/drum-kits.ts",
 		"./recipes": "./src/percussion-recipes.ts",
 		"./buffers": "./src/percussion-buffers.ts",
 		"./dynamics": "./src/percussion-dynamics.ts",

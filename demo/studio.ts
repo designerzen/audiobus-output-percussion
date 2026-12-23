@@ -15,8 +15,8 @@ const gui = createDrumKitGui({
 	onConfigChanged: kit.onChange
 })
 const groove = createGroovePlayer(kit)
-// The groove shares the studio's tokens, so it belongs inside the same theme scope.
-gui.element.prepend(groove.element)
+// Choose a kit, then a groove, then play: the page follows that order.
+gui.element.querySelector(".ds-bar")!.after(groove.element)
 document.getElementById("studio")!.append(gui.element)
 
 /** The Voice Lab links here with a drum already chosen, such as `#voice=cowbell`. */

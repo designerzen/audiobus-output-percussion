@@ -1,4 +1,4 @@
-import { getDrumKitPreset } from "../percussion-presets.ts"
+import { getDrumKitPreset } from "../drum-kits.ts"
 import { getPanGroupForPart } from "../percussion-stereo.ts"
 import { PercussionSynth } from "../percussion-synth.ts"
 import { getKitTuningNote } from "../percussion-tuning.ts"
@@ -149,9 +149,10 @@ export class VoicePreviews {
 			}
 			const settings = this.settings()
 			const { kitPreset, snareReverb, voices } = synth.exportPreset()
+			const preset = getDrumKitPreset(kitPreset)
 			const { mute: _mute, solo: _solo, pan: _pan, ...sound } = voices[next] ?? {}
 			const signature = JSON.stringify([
-				next in getDrumKitPreset(kitPreset) && kitPreset,
+				(preset.character || next in preset.voices) && kitPreset,
 				getPanGroupForPart(next) === "snare" && snareReverb,
 				settings,
 				sound

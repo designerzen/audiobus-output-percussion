@@ -1,5 +1,5 @@
 import type { DrumCompressorSettings } from "../drum-compressor.ts"
-import { DRUM_KIT_PRESETS, isDrumKitPresetId, type DrumKitPresetId } from "../percussion-presets.ts"
+import type { DrumKitPresetId } from "../drum-kits.ts"
 import {
 	isPercussionPanningPresetId,
 	PERCUSSION_PANNING_PRESETS,
@@ -26,11 +26,14 @@ import {
 } from "./gadgets.ts"
 import { EVENT_KEY_DOWN } from "./gui-events.ts"
 import { KitHistory } from "./kit-history.ts"
+import { createKitPicker } from "./kit-picker.ts"
 import { createMasterPanel } from "./master-panel.ts"
 import { createMixerPanel } from "./mixer-panel.ts"
 import { createPadGrid } from "./pad-grid.ts"
 import { createSoundPanel } from "./sound-panel.ts"
 import { VoicePreviews } from "./voice-preview.ts"
+
+export { createKitPicker }
 
 export interface DrumKitGuiOptions {
 	volume: number
@@ -225,17 +228,12 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 	}
 
 	// Kit bar: what the whole kit is, how loud it is, and the way back from any change.
-	const kitSelect = createSelect(
-		"Kit character",
-		DRUM_KIT_PRESETS.map(({ id, title }) => ({ name: title, value: id })),
-		initial.kitPreset,
-		(value) => {
-			if (isDrumKitPresetId(value) && value !== host.getOptions().kitPreset) {
-				studio.configure({ kitPreset: value })
-				studio.commit()
-			}
+	const kitSelect = createKitPicker(initial.kitPreset, (value) => {
+		if (value !== host.getOptions().kitPreset) {
+			studio.configure({ kitPreset: value })
+			studio.commit()
 		}
-	)
+	})
 	const stereoSelect = createSelect(
 		"Stereo picture",
 		PERCUSSION_PANNING_PRESETS.map(({ id, title }) => ({ name: title, value: id })),
@@ -258,15 +256,15 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 		onInput: (value) => host.configure({ volume: value / 100 }),
 		onCommit: studio.commit
 	})
-	const undo = createButton("Undo", () => history.undo(), signal)
-	const redo = createButton("Redo", () => history.redo(), signal)
+	const undo = createButton("Undo", () => history.undo(), signal, "quiet")
+	const redo = createButton("Redo", () => history.redo(), signal, "quiet")
 	// Not `disabled`: that would drop keyboard focus as the last step is undone.
 	const showHistory = () => {
 		undo.setAttribute("aria-disabled", String(!history.canUndo))
 		redo.setAttribute("aria-disabled", String(!history.canRedo))
 	}
 	showHistory()
-	const actions = make("div", "ds-bar-actions", undo, redo)
+	const actions = make("div", "ds-bar-actions", make("div", "ds-cluster", undo, redo))
 
 	const saveKit = (source: PercussionSynth) => {
 		const { volume: level, tuning, decay } = host.getOptions()
@@ -305,10 +303,15 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 	}
 	if (synth) {
 		actions.append(
-			createButton("Save kit", () => saveKit(synth), signal),
-			createFilePicker("Load kit", ".json,application/json", (file) => {
-				void loadKit(synth, file)
-			}),
+			make(
+				"div",
+				"ds-cluster",
+				createButton("Save kit", () => saveKit(synth), signal),
+				createFilePicker("Load kit", ".json,application/json", (file) => {
+					void loadKit(synth, file)
+				})
+			),
+			status,
 			createButton(
 				"Reset all sounds",
 				() => {
@@ -316,24 +319,22 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 					studio.commit()
 					say("Every sound is back to the kit's own settings. Undo restores your edits.")
 				},
-				signal
+				signal,
+				"quiet"
 			)
 		)
 	}
-	actions.append(status)
-	const bar = make(
-		"section",
-		"ds-card ds-bar",
-		kitSelect.element,
-		stereoSelect.element,
-		volume.element
-	)
+	if (!synth) {
+		actions.append(status)
+	}
+	const output = make("div", "ds-output", volume.element)
+	const bar = make("section", "ds-card ds-bar", kitSelect.element, stereoSelect.element, output)
 	bar.setAttribute("aria-label", "Kit")
 	const meterLevel = make("span")
 	if (synth) {
 		const meter = make("div", "ds-meter", meterLevel)
 		meter.setAttribute("aria-hidden", "true")
-		bar.append(meter)
+		output.append(meter)
 	}
 	bar.append(actions)
 

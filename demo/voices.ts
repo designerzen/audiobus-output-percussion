@@ -1,22 +1,15 @@
 import {
 	createWaveform,
-	DRUM_KIT_PRESETS,
 	DRUM_PAD_GROUPS,
 	EXTENDED_DRUM_PADS,
 	getVoiceHue,
-	isDrumKitPresetId,
 	VoicePreviews,
 	type DrumPadDefinition,
 	type VoiceWaveform
 } from "../index.ts"
 import { installDrumKitStyle } from "../src/gui/drum-kit-style.ts"
-import {
-	createButton,
-	createSegmented,
-	createSelect,
-	createSlider,
-	make
-} from "../src/gui/gadgets.ts"
+import { createButton, createSegmented, createSlider, make } from "../src/gui/gadgets.ts"
+import { createKitPicker } from "../src/gui/kit-picker.ts"
 import { createDemoKit } from "./kit.ts"
 
 const ALL = "all"
@@ -101,16 +94,11 @@ const groups = createSegmented(
 		}
 	}
 )
-const kitSelect = createSelect(
-	"Kit character",
-	DRUM_KIT_PRESETS.map(({ id, title }) => ({ name: title, value: id })),
-	kit.options.kitPreset,
-	(value) => {
-		if (isDrumKitPresetId(value) && value !== kit.options.kitPreset) {
-			kit.configure({ kitPreset: value })
-		}
+const kitSelect = createKitPicker(kit.options.kitPreset, (value) => {
+	if (value !== kit.options.kitPreset) {
+		kit.configure({ kitPreset: value })
 	}
-)
+})
 const tuning = createSlider({
 	label: "Tuning",
 	value: 0,

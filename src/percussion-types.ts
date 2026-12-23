@@ -1,5 +1,5 @@
 import type { DrumCompressorSettings } from "./drum-compressor.ts"
-import type { DrumKitPresetId } from "./percussion-presets.ts"
+import type { DrumKitPresetId } from "./drum-kits.ts"
 import type { PercussionPanningPresetId } from "./percussion-stereo.ts"
 
 export interface AudioClockTick {

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
 	compressedLevel,
 	createDrumKitGui,
+	createKitPicker,
 	DEFAULT_DRUM_COMPRESSOR_SETTINGS,
+	getDrumKitPreset,
 	PercussionSynth,
 	type DrumKitGuiOptions
 } from "../index.ts"
@@ -213,5 +215,21 @@ describe("compressor curve", () => {
 				4
 			)
 		}
+	})
+})
+describe("kit picker", () => {
+	it("files kits under their maker, steps through them and describes each one", () => {
+		const chosen: string[] = []
+		const picker = createKitPicker("808", (id) => chosen.push(id))
+		const about = () => picker.element.querySelector(".kit-about")?.textContent
+		const item = picker.element.querySelector('ui-combobox-item[value="808"]')
+		expect(item?.getAttribute("keywords")).toContain("Roland")
+		expect(about()).toBe(getDrumKitPreset("808").description)
+		picker.element.querySelector<HTMLButtonElement>('[aria-label="Next kit"]')!.click()
+		picker.element.querySelector<HTMLButtonElement>('[aria-label="Previous kit"]')!.click()
+		expect(chosen).toEqual(["909", "808"])
+		picker.set("nes")
+		expect(about()).toBe(getDrumKitPreset("nes").description)
+		expect(chosen).toHaveLength(2)
 	})
 })
