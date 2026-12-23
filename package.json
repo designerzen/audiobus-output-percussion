@@ -44,9 +44,9 @@
 		"accessible-gadgets": "github:designerzen/accessible-gadgets"
 	},
 	"devDependencies": {
-		"happy-dom": "^20.8.9",
-		"typescript": "~7.0.2",
-		"vite": "^8.4.1",
+		"happy-dom": "^21.0.4",
+		"typescript": "~7.1.2",
+		"vite": "^8.4.5",
 		"vitest": "^5.1.2"
 	}
 }
