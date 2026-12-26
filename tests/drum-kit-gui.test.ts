@@ -165,6 +165,19 @@ describe("Drum Studio", () => {
 		expect(voicesChanged).toHaveBeenCalledOnce()
 	})
 
+	it("fills sliders that cross zero outwards from zero", () => {
+		const { slide, button, find } = setup()
+		const pan = find('.ds-sound ag-slider[name="voice-pan"]')
+		const filled = () => ["start", "size"].map((edge) => pan.style.getPropertyValue(`--ds-fill-${edge}`))
+		expect(pan.style.getPropertyValue("--ds-zero")).toBe("50%")
+		expect(filled()).toEqual(["50%", "0%"])
+		slide('.ds-sound ag-slider[name="voice-pan"]', -40, "change")
+		expect(filled()).toEqual(["30%", "20%"])
+		button("Undo").click()
+		expect(filled()).toEqual(["50%", "0%"])
+		expect(find('.ds-sound ag-slider[name="voice-level"]').hasAttribute("data-bipolar")).toBe(false)
+	})
+
 	it("undoes and redoes drum edits and kit settings without losing focus", () => {
 		const { synth, options, slide, button, press, find } = setup()
 		press("Mute Kick", true)

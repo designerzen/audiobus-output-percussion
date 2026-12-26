@@ -128,7 +128,7 @@ const GUI_CSS = `
 .ds-editor ag-tabs ui-tabs-list { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-block-start: -0.35rem; }
 .ds-editor ui-tabs-tab { display: contents; }
 .ds-editor ag-tabs ui-tabs-tab > button { flex: 1 1 auto; inline-size: auto; padding-inline: 0.45rem; }
-.ds-editor :is(ag-tabs, ui-tabs, ui-tabs-panel, ag-select, ui-select, ag-slider, .ds-select-grid, .ds-params, .ds-preset-row, .ds-groups) { min-inline-size: 0; max-inline-size: 100%; }
+.ds-editor :is(ag-tabs, ui-tabs, ui-tabs-panel, ag-select, ui-select, .ds-select-grid, .ds-params, .ds-preset-row, .ds-groups) { min-inline-size: 0; max-inline-size: 100%; }
 .ds-editor ui-select-value { white-space: normal; overflow-wrap: anywhere; }
 .drum-studio ag-segmented ui-segmented-control { display: flex; flex-wrap: wrap; min-inline-size: 0; }
 .drum-studio ag-segmented ui-segmented-control-item { flex: 1 1 auto; padding-inline: 0.55rem; }
@@ -162,10 +162,14 @@ const GUI_CSS = `
 .ds-group { display: grid; gap: 0.6rem; padding-block-start: 0.85rem; border-block-start: 1px solid var(--ds-line); min-inline-size: 0; }
 .ds-group > h4 { margin: 0; font-size: 0.875rem; font-weight: 650; color: var(--ds-text); }
 .ds-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.6rem 1.25rem; align-items: start; }
-.drum-studio ag-slider::part(unit) { font-size: 0.8125rem; }
+.drum-studio ag-slider::part(unit) { font-size: 0.8125rem; font-weight: 600; color: var(--ds-muted); }
+/* Ranges that cross zero fill outwards from it, over the position the slider writes inline. */
+.drum-studio ag-slider[data-bipolar]::part(indicator) { inset-inline-start: var(--ds-fill-start) !important; inline-size: var(--ds-fill-size) !important; }
+.drum-studio ag-slider[data-bipolar]::part(track)::before { content: ""; position: absolute; inset-inline-start: var(--ds-zero); inset-block: -5px; inline-size: 2px; margin-inline-start: -1px; background: var(--ds-line-strong); }
 /* The steppers keep their full target but step back, so the track and its value lead. */
 .drum-studio ag-slider::part(step-button) { color: var(--ds-muted); background: none; border-color: transparent; }
 .drum-studio ag-slider::part(step-button):hover { color: var(--ds-text); background: var(--ds-surface); border-color: var(--ds-line-strong); }
+/* Just under ag-slider's 22rem breakpoint: label and value sit above the track, so every track is the same length. */
 .ds-params > ag-slider { max-inline-size: 21.9rem; }
 .ds-params > [data-edited]::part(label)::after { content: ""; display: inline-block; inline-size: 0.5rem; block-size: 0.5rem; margin-inline-start: 0.4rem; border-radius: 50%; background: var(--ag-accent); }
 

@@ -106,10 +106,27 @@ export function createSlider(options: SliderOptions): SliderControl {
 	}
 	slider.toggleAttribute("compact", true)
 
+	const bipolar = min < 0 && max > 0
+	const percent = (value: number) => ((value - min) / (max - min)) * 100
+	const fill = () => {
+		if (bipolar) {
+			const zero = percent(0)
+			const position = percent(current)
+			slider.style.setProperty("--ds-fill-start", `${Math.min(zero, position)}%`)
+			slider.style.setProperty("--ds-fill-size", `${Math.abs(position - zero)}%`)
+		}
+	}
+	if (bipolar) {
+		slider.toggleAttribute("data-bipolar", true)
+		slider.style.setProperty("--ds-zero", `${percent(0)}%`)
+		fill()
+	}
+
 	const read = () => {
 		const next = Number(slider.value)
 		if (Number.isFinite(next) && next !== current) {
 			current = Math.min(max, Math.max(min, next))
+			fill()
 			options.onInput(current)
 		}
 	}
@@ -136,6 +153,7 @@ export function createSlider(options: SliderOptions): SliderControl {
 				return
 			}
 			current = next
+			fill()
 			// Writing the property before the element upgrades would hide its accessor for good.
 			if (customElements.get("ag-slider")) {
 				slider.value = next
