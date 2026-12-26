@@ -63,8 +63,14 @@ const spec = (
 	options: SpecOptions = {}
 ): VoiceParameterSpec => Object.freeze({ key, label, min, max, step, ...options })
 
-const hertz = (key: VoiceParameterKey, label: string, min: number, max: number, step = 1) =>
-	spec(key, label, min, max, step, { unit: "Hz" })
+const hertz = (
+	key: VoiceParameterKey,
+	label: string,
+	min: number,
+	max: number,
+	step = 1,
+	initial?: number
+) => spec(key, label, min, max, step, { unit: "Hz", ...(initial === undefined ? {} : { initial }) })
 const percent = (key: VoiceParameterKey, label: string, max = 1, initial?: number) =>
 	spec(key, label, 0, max, 0.005, {
 		unit: "%",
@@ -76,10 +82,19 @@ const milliseconds = (
 	label: string,
 	min: number,
 	max: number,
-	step = 0.001
-) => spec(key, label, min, max, step, { unit: "ms", scale: 1000 })
-const resonance = (key: VoiceParameterKey = "bandpassQ", max = 12) =>
-	spec(key, "Resonance", 0.1, max, 0.01, { unit: "Q" })
+	step = 0.001,
+	initial?: number
+) =>
+	spec(key, label, min, max, step, {
+		unit: "ms",
+		scale: 1000,
+		...(initial === undefined ? {} : { initial })
+	})
+const resonance = (key: VoiceParameterKey = "bandpassQ", max = 12, initial?: number) =>
+	spec(key, "Resonance", 0.1, max, 0.01, {
+		unit: "Q",
+		...(initial === undefined ? {} : { initial })
+	})
 
 /** The synthesis settings each family of drums responds to, in signal order. */
 export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParameterSpec[]>> =
@@ -89,29 +104,50 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 			hertz("sineEnd", "Sub pitch", 20, 120),
 			milliseconds("pitchDecay", "Pitch sweep", 0.01, 0.4),
 			percent("subGain", "Sub weight", 1.5),
-			percent("bodyGain", "Body punch", 1.5)
+			percent("bodyGain", "Body punch", 1.5),
+			hertz("triStart", "Body strike", 30, 450),
+			hertz("triEnd", "Body tail", 20, 180),
+			percent("bodyLengthRatio", "Body length", 1, 0.42),
+			percent("sustain", "Sub sustain", 1, 0.85),
+			milliseconds("attack", "Attack", 0.0002, 0.03, 0.0002, 0.002),
+			percent("clickLevel", "Beater click", 1.5, 0),
+			hertz("clickTone", "Beater tone", 800, 10000, 20, 3200),
+			spec("kickDrive", "Harmonic drive", 1, 8, 0.05, { unit: "×", initial: 1 })
 		],
 		snare: [
 			hertz("triStart", "Strike pitch", 80, 500),
 			hertz("triEnd", "Body pitch", 50, 350),
 			percent("bodyLevel", "Body", 1.5),
+			milliseconds("bodyLength", "Body ring", 0.02, 0.4),
+			milliseconds("bodyPitchDecay", "Pitch drop", 0.01, 0.3),
 			percent("shellLevel", "Shell ring", 1.5),
+			spec("shellRatio", "Shell interval", 1, 3.5, 0.01, { unit: "×" }),
 			percent("crackLevel", "Stick crack", 1.5),
+			hertz("crackFrequency", "Crack tone", 1000, 10000, 20),
 			percent("noiseLevel", "Wires", 1.5),
 			hertz("bandpassStart", "Wire attack tone", 400, 8000, 10),
 			hertz("bandpassEnd", "Wire tail tone", 800, 12000, 10),
-			spec("drive", "Drive", 1, 8, 0.1, { unit: "×" }),
-			percent("crunchMix", "Crunch mix")
+			hertz("highpassStart", "Wire tightness", 200, 6000, 10),
+			percent("wireTension", "Wire snap", 1, 0.5),
+			spec("drive", "Crunch drive", 1, 12, 0.1, { unit: "×" }),
+			percent("crunchMix", "Crunch mix"),
+			hertz("crunchTone", "Crunch filter", 1500, 16000, 50),
+			percent("bite", "Mix bite", 1, 0)
 		],
 		hat: [
 			hertz("fundamental", "Metal pitch", 20, 120),
+			spec("metalSpread", "Metal spread", 0.5, 2, 0.01, { unit: "×", initial: 1 }),
 			percent("metallicGain", "Metal", 0.5),
 			percent("noiseGain", "Air", 0.3, 0),
+			milliseconds("attack", "Attack", 0.0002, 0.04, 0.0002, 0.0005),
+			percent("sustain", "Sizzle hold", 1, 0.7),
 			hertz("bandpass", "Focus", 2000, 18000, 50),
+			resonance("bandpassQ", 8, 0.7),
 			hertz("highpass", "Low cut", 1000, 14000, 50),
 			hertz("lowpass", "High cut", 3000, 20000, 50)
 		],
 		clack: [
+			spec("octave", "Wood pitch", 0.25, 5, 0.01, { unit: "×", initial: 1 }),
 			hertz("bandpass", "Focus", 200, 12000, 10),
 			resonance(),
 			hertz("highpass", "Low cut", 20, 12000, 10)
@@ -121,6 +157,7 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 			milliseconds("burstDecay", "Clap length", 0.002, 0.04, 0.0005),
 			percent("burstFloor", "Blur"),
 			percent("tailLevel", "Room tail"),
+			percent("noiseLevel", "Presence", 1.5, 0.72),
 			hertz("bandpass", "Focus", 400, 6000, 10),
 			resonance(),
 			hertz("highpass", "Low cut", 20, 4000, 10)
@@ -129,13 +166,19 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 			spec("pitchStartRatio", "Pitch punch", 0.5, 3, 0.01, { unit: "×" }),
 			spec("pitchEndRatio", "Tail pitch", 0.5, 2, 0.01, { unit: "×" }),
 			milliseconds("pitchDecay", "Pitch sweep", 0.01, 0.6),
+			milliseconds("attack", "Mallet attack", 0.0002, 0.03, 0.0002, 0.001),
 			percent("bodyLevel", "Body", 1.5, 1),
 			percent("shellLevel", "Shell ring", 1.5, 1),
+			percent("stickLevel", "Stick attack", 1.5, 0),
+			hertz("stickTone", "Stick tone", 800, 8000, 20, 2800),
 			percent("sustain", "Sustain")
 		],
 		hand: [
+			hertz("frequency", "Skin pitch", 50, 1200, 1),
 			spec("pitchBend", "Skin bend", 0.5, 3, 0.01, { unit: "×" }),
 			milliseconds("pitchBendTime", "Bend time", 0.002, 0.2),
+			milliseconds("attack", "Strike softness", 0.0005, 0.04, 0.0005, 0.001),
+			percent("sustain", "Skin ring", 1, 0.35),
 			percent("overtoneLevel", "Overtone"),
 			spec("overtoneRatio", "Overtone pitch", 1, 4, 0.01, { unit: "×" }),
 			percent("noiseLevel", "Slap", 1.5),
@@ -203,9 +246,13 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 			hertz("startFrequency", "High mode", 200, 3000),
 			hertz("endFrequency", "Low mode", 100, 2000),
 			hertz("bandpassStart", "Strike tone", 200, 6000, 10),
-			hertz("bandpassEnd", "Tail tone", 200, 6000, 10)
+			hertz("bandpassEnd", "Tail tone", 200, 6000, 10),
+			resonance("bandpassQ", 12, 1)
 		],
 		cymbal: [
+			hertz("fundamental", "Metal pitch", 15, 180, 1),
+			percent("metallicGain", "Bronze ring", 1.5),
+			percent("noiseGain", "Air wash", 0.6),
 			percent("sustain", "Wash"),
 			milliseconds("attack", "Attack", 0, 0.2, 0.0005),
 			hertz("bandpass", "Focus", 1000, 18000, 50),
@@ -224,13 +271,18 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 		]
 	})
 
-/** The five settings every drum shares, whatever its synthesis engine. */
+/** The channel settings every drum shares, whatever its synthesis engine. */
 export const VOICE_CHANNEL_LIMITS = Object.freeze({
 	level: { min: 0, max: 2, initial: 1 },
 	tuning: { min: -24, max: 24, initial: 0 },
+	fineTuning: { min: -100, max: 100, initial: 0 },
 	decay: { min: 0.15, max: 3, initial: 1 },
 	tone: { min: -1, max: 1, initial: 0 },
-	pan: { min: -1, max: 1, initial: 0 }
+	pan: { min: -1, max: 1, initial: 0 },
+	saturation: { min: 0, max: 1, initial: 0 },
+	roomSend: { min: 0, max: 1, initial: 0 },
+	punch: { min: -1, max: 1, initial: 0 },
+	velocitySensitivity: { min: 0, max: 1, initial: 1 }
 })
 export type VoiceChannelKey = keyof typeof VOICE_CHANNEL_LIMITS
 
@@ -277,6 +329,47 @@ export function getVoiceFamily(part: string): VoiceFamily | undefined {
 export function getVoiceParameters(part: string): readonly VoiceParameterSpec[] {
 	const family = getVoiceFamily(part)
 	return family ? VOICE_PARAMETERS[family] : []
+}
+
+/** Primary resting fundamental frequency (in Hz) of a pitched drum, or undefined if unpitched. */
+export function getVoiceBaseFrequency(
+	part: string,
+	preset: object | undefined = VOICES.get(part)?.preset
+): number | undefined {
+	const family = getVoiceFamily(part)
+	const data = (preset ?? VOICES.get(part)?.preset) as Record<string, unknown> | undefined
+	if (!family || !data) {
+		return undefined
+	}
+	switch (family) {
+		case "kick":
+			return typeof data.sineEnd === "number" ? data.sineEnd : undefined
+		case "snare":
+			return typeof data.triEnd === "number" ? data.triEnd : undefined
+		case "tom":
+			return typeof data.sineEnd === "number"
+				? data.sineEnd * (typeof data.pitchEndRatio === "number" ? data.pitchEndRatio : 1)
+				: undefined
+		case "hand":
+		case "triangle":
+		case "chime":
+			return typeof data.frequency === "number" ? data.frequency : undefined
+		case "cowbell":
+		case "electronic":
+		case "friction":
+		case "whistle":
+			return typeof data.endFrequency === "number" ? data.endFrequency : undefined
+		case "bell":
+			return typeof data.fundamental === "number" && Array.isArray(data.ratios)
+				? data.fundamental * Number(data.ratios[0] ?? 1)
+				: undefined
+		case "clack":
+			return typeof data.octave === "number" && Array.isArray(data.ratios)
+				? data.octave * Number(data.ratios[0] ?? 500)
+				: undefined
+		default:
+			return undefined
+	}
 }
 
 /** Starting value of every editable setting, read from `preset` or the part's own preset. */

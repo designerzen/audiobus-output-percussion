@@ -6,7 +6,12 @@ import {
 	type PercussionPanningPresetId
 } from "../percussion-stereo.ts"
 import type { PercussionSynth } from "../percussion-synth.ts"
-import type { PercussionKitSnapshot } from "../percussion-types.ts"
+import type { PercussionTuningSettings } from "../percussion-tuning.ts"
+import type {
+	MasterToneSettings,
+	PercussionKitSnapshot,
+	PercussionRoomSettings
+} from "../percussion-types.ts"
 import {
 	DRUM_PAD_GROUPS,
 	EXTENDED_DRUM_PADS,
@@ -22,6 +27,7 @@ import {
 	createSelect,
 	createSlider,
 	createTabs,
+	createToggle,
 	make
 } from "./gadgets.ts"
 import { EVENT_KEY_DOWN } from "./gui-events.ts"
@@ -31,9 +37,18 @@ import { createMasterPanel } from "./master-panel.ts"
 import { createMixerPanel } from "./mixer-panel.ts"
 import { createPadGrid } from "./pad-grid.ts"
 import { createSoundPanel } from "./sound-panel.ts"
+import { createTuningPanel } from "./tuning-panel.ts"
 import { VoicePreviews } from "./voice-preview.ts"
 
 export { createKitPicker }
+export {
+	createButton,
+	createSelect,
+	createSlider,
+	createSwitch,
+	createToggle,
+	make
+} from "./gadgets.ts"
 
 export interface DrumKitGuiOptions {
 	volume: number
@@ -43,10 +58,14 @@ export interface DrumKitGuiOptions {
 	snareReverb: number
 	panningPreset: PercussionPanningPresetId
 	kitPreset: DrumKitPresetId
+	/** Host pattern settings participate in undo, but stay out of portable kit files. */
+	performance?: Record<string, number | boolean | string>
 }
 
 export interface DrumKitGuiHost {
 	readonly synth?: PercussionSynth
+	readonly defaultTuningNote?: number
+	createPerformancePanel?(studio: DrumStudio): DrumPanel
 	getOptions(): DrumKitGuiOptions
 	configure(patch: Partial<DrumKitGuiOptions>): void
 	triggerPart(part: string, note: number, velocity: number): Promise<void> | void
@@ -75,6 +94,9 @@ export interface DrumStudio {
 	/** Applies host settings now; call `commit` once the movement settles. */
 	configure(patch: Partial<DrumKitGuiOptions>): void
 	setCompressor(patch: Partial<DrumCompressorSettings>): void
+	setTuningSettings(patch: Partial<PercussionTuningSettings>): void
+	setRoom(patch: Partial<PercussionRoomSettings>): void
+	setMasterTone(patch: Partial<MasterToneSettings>): void
 	/** Repaints whatever depends on this voice's settings. */
 	voiceEdited(part: string): void
 	commit(): void
@@ -116,10 +138,27 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 
 	const history = new KitHistory(
 		() => {
-			const { volume, channel, tuning, decay, snareReverb, panningPreset, kitPreset } =
-				host.getOptions()
+			const {
+				volume,
+				channel,
+				tuning,
+				decay,
+				snareReverb,
+				panningPreset,
+				kitPreset,
+				performance
+			} = host.getOptions()
 			return {
-				options: { volume, channel, tuning, decay, snareReverb, panningPreset, kitPreset },
+				options: {
+					volume,
+					channel,
+					tuning,
+					decay,
+					snareReverb,
+					panningPreset,
+					kitPreset,
+					performance
+				},
 				kit: synth?.exportPreset()
 			}
 		},
@@ -142,13 +181,30 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 		signal,
 		configure(patch) {
 			host.configure(patch)
+			tuningPanel.sync()
+			sound.sync()
 			refreshPreviews()
 		},
 		setCompressor(patch) {
 			synth?.setCompressor({ ...synth.getCompressor(), ...patch })
 		},
+		setTuningSettings(patch) {
+			synth?.setTuningSettings(patch)
+			tuningPanel.sync()
+			sound.sync()
+			refreshPreviews()
+		},
+		setRoom(patch) {
+			synth?.setRoom(patch)
+			refreshPreviews()
+		},
+		setMasterTone(patch) {
+			synth?.setMasterTone(patch)
+			refreshPreviews()
+		},
 		voiceEdited(part) {
 			padGrid.sync()
+			tuningPanel.sync()
 			previews.request(part, true)
 		},
 		commit() {
@@ -188,6 +244,7 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 			padGrid.sync()
 			mixer?.sync()
 			sound.show(part)
+			tuningPanel.sync()
 			previews.forget([part])
 			previews.request(part, true)
 		},
@@ -196,8 +253,10 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 
 	const padGrid = createPadGrid(studio)
 	const sound = createSoundPanel(studio)
+	const tuningPanel = createTuningPanel(studio)
 	const mixer = synth && createMixerPanel(studio, synth)
 	const master = createMasterPanel(studio)
+	const performance = host.createPerformancePanel?.(studio)
 	const previews = new VoicePreviews(
 		() => synth,
 		() => {
@@ -357,10 +416,21 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 		make("p", "ds-hint", "Strike a pad lower down to play it harder.")
 	)
 	padCard.setAttribute("aria-label", "Drum pads")
+	const padsVisible = createToggle(
+		"Pads",
+		true,
+		(visible) => {
+			padCard.hidden = !visible
+		},
+		"Show drum pads"
+	)
+	actions.prepend(padsVisible.element)
 	const tabs = createTabs(
 		"Drum editor",
 		[
+			...(performance ? [{ id: "groove", label: "Groove", panel: performance.element }] : []),
 			{ id: "sound", label: "Sound", panel: sound.element },
+			{ id: "tuning", label: "Tuning", panel: tuningPanel.element },
 			...(mixer ? [{ id: "mixer", label: "Mixer", panel: mixer.element }] : []),
 			{ id: "master", label: "Master", panel: master.element }
 		],
@@ -445,8 +515,10 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 		volume.set(options.volume * 100)
 		padGrid.sync()
 		sound.sync()
+		tuningPanel.sync()
 		mixer?.sync()
 		master.sync()
+		performance?.sync()
 		refreshPreviews()
 	}
 	host.onConfigChanged?.(sync, signal)
@@ -454,7 +526,7 @@ export function createDrumKitGui(host: DrumKitGuiHost): DrumKitGuiHandle {
 	padGrid.show(groupPads())
 	mixer?.show(groupPads())
 	sound.show(selectedPart)
-	refreshPreviews()
+	sync()
 
 	return {
 		element: root,

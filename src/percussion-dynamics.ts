@@ -212,13 +212,15 @@ export function schedulePercussionPitchEnvelope(
 	parameter.exponentialRampToValueAtTime(end, endAt)
 }
 
-/** Shared soft-clipping curve used by the parallel snare saturation path. */
+/** Asymmetric soft-to-hard clipping curve for crunchy snare body + wire intermodulation. */
 export function createSnareSaturationCurve(size = 4096): Float32Array<ArrayBuffer> {
 	const curve = new Float32Array(size)
-	const normalizer = Math.tanh(2.2)
+	const normalizer = Math.tanh(3.54)
 	for (let index = 0; index < size; index++) {
 		const input = (index * 2) / (size - 1) - 1
-		curve[index] = Math.tanh(input * 2.2) / normalizer
+		// Asymmetric term adds even harmonics (warm grit) alongside odd-harmonic crunch; zero at silence.
+		const driven = input * 3.4 + 0.14 * input * input
+		curve[index] = Math.tanh(driven) / normalizer
 	}
 	return curve
 }

@@ -148,12 +148,16 @@ export class VoicePreviews {
 				break
 			}
 			const settings = this.settings()
-			const { kitPreset, snareReverb, voices } = synth.exportPreset()
+			const { kitPreset, snareReverb, tuningSettings, room, masterTone, voices } =
+				synth.exportPreset()
 			const preset = getDrumKitPreset(kitPreset)
 			const { mute: _mute, solo: _solo, pan: _pan, ...sound } = voices[next] ?? {}
 			const signature = JSON.stringify([
 				(preset.character || next in preset.voices) && kitPreset,
 				getPanGroupForPart(next) === "snare" && snareReverb,
+				tuningSettings,
+				room,
+				masterTone,
 				settings,
 				sound
 			])

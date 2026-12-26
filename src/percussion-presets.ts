@@ -23,6 +23,12 @@ export interface KickOptions {
 	sineApex: number
 	sineSustain: number
 	sineEnd: number
+	/** Optional beater click transient level (0–1.5, default 0). */
+	clickLevel?: number
+	/** Optional beater click bandpass center frequency in Hz (800–10000, default 3200). */
+	clickTone?: number
+	/** Optional per-kick analog harmonic drive (1–8, default 1). */
+	kickDrive?: number
 }
 
 export const KICK_PRESETS: Readonly<Record<string, KickOptions>> = {
@@ -104,6 +110,10 @@ export interface SnareOptions {
 	drive: number
 	crunchMix: number
 	crunchTone: number
+	/** Upper-mid presence / cut boost (0–1 -> 0 to +10 dB at ~3.2 kHz + stick transient lift). */
+	bite?: number
+	/** Snare wire tightness / focus (0 loose splashy to 1 tight crisp crack, default 0.5). */
+	wireTension?: number
 	outputGain: number
 	type: OscillatorType
 }
@@ -191,6 +201,8 @@ export interface HatVoiceOptions {
 	noiseGain?: number
 	noiseHighpass?: number
 	noiseLowpass?: number
+	/** Stretches or compresses the metallic oscillator ratio cluster (0.5–2, default 1). */
+	metalSpread?: number
 	type: OscillatorType
 }
 
@@ -431,6 +443,10 @@ export interface TomOptions {
 	sineEnd: number
 	bodyLevel?: number
 	shellLevel?: number
+	/** Optional wooden stick impact noise burst level (0–1.5, default 0). */
+	stickLevel?: number
+	/** Optional stick impact bandpass frequency in Hz (800–8000, default 2800). */
+	stickTone?: number
 	triggerAt: number
 }
 
@@ -1341,6 +1357,7 @@ export const COWBELL_VOICE = Object.freeze({
 	endFrequency: 540,
 	bandpassStart: 1000,
 	bandpassEnd: 680,
+	bandpassQ: 1,
 	length: 0.4,
 	outputGain: 0.2
 })

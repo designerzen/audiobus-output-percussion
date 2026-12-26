@@ -96,9 +96,8 @@ const GUI_CSS = `
 .drum-studio ag-tabs ui-tabs-tab > button[aria-selected="true"] { color: var(--ds-accent); border-block-end-color: var(--ds-accent); font-weight: 650; }
 
 .ds-main { display: grid; gap: 0.75rem; align-items: start; }
+.ds-pads[hidden] + .ds-editor { grid-column: 1 / -1; }
 .ds-pads { display: grid; gap: 0.75rem; }
-.ds-pads ag-segmented ui-segmented-control { display: flex; }
-.ds-pads ag-segmented ui-segmented-control-item { flex: 1 1 auto; padding-inline: 0.6rem; }
 .ds-hint { margin: 0; font-size: 0.8125rem; color: var(--ds-muted); }
 .ds-pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: 0.5rem; }
 .ds-pad {
@@ -125,7 +124,25 @@ const GUI_CSS = `
 .ds-pad[data-silent="true"] .ds-pad-wave { opacity: 0.12; }
 .ds-pad[data-silent="true"] .ds-pad-name { color: var(--ds-muted); text-decoration: line-through; }
 
-.ds-editor ag-tabs ui-tabs-list { margin-block-start: -0.35rem; }
+.ds-editor { container: drum-editor / inline-size; }
+.ds-editor ag-tabs ui-tabs-list { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-block-start: -0.35rem; }
+.ds-editor ui-tabs-tab { display: contents; }
+.ds-editor ag-tabs ui-tabs-tab > button { flex: 1 1 auto; inline-size: auto; padding-inline: 0.45rem; }
+.ds-editor :is(ag-tabs, ui-tabs, ui-tabs-panel, ag-select, ui-select, ag-slider, .ds-select-grid, .ds-params, .ds-preset-row, .ds-groups) { min-inline-size: 0; max-inline-size: 100%; }
+.ds-editor ui-select-value { white-space: normal; overflow-wrap: anywhere; }
+.drum-studio ag-segmented ui-segmented-control { display: flex; flex-wrap: wrap; min-inline-size: 0; }
+.drum-studio ag-segmented ui-segmented-control-item { flex: 1 1 auto; padding-inline: 0.55rem; }
+.ds-groove { display: grid; gap: 0.85rem; grid-template-columns: minmax(0,1fr); }
+.ds-transport { display: grid; gap: 0.6rem; background: var(--ds-surface); padding: 0.75rem; border-radius: var(--ds-radius-small); }
+.ds-transport .ds-row { justify-content: space-between; }
+.ds-steps { display: flex; gap: clamp(1px, 0.6cqi, 4px); }
+.ds-step { flex: 1; display: grid; gap: 3px; padding-block: 4px; border-top: 2px solid transparent; }
+.ds-step[data-beat] { border-color: var(--ds-muted); }
+.ds-step[data-current] { background: color-mix(in oklab, var(--ds-accent) 32%, transparent); outline: 2px solid var(--ds-accent); }
+.ds-step span { block-size: 0.65rem; border-radius: 2px; background: color-mix(in oklab, var(--ds-voice) var(--strength, 0%), var(--ds-line)); }
+.ds-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; }
+.ds-legend span::before { content: ""; display: inline-block; background: var(--ds-voice); inline-size: 0.55rem; block-size: 0.55rem; margin-inline-end: 0.35rem; border-radius: 2px; }
+.ds-transport .ds-fill { background: var(--ds-accent); color: var(--ds-on-accent); border-color: transparent; }
 .ds-sound { display: grid; gap: 0.9rem; --ag-accent: var(--ds-voice); --ag-on-accent: var(--ds-on-voice); --ag-accent-soft: color-mix(in oklab, var(--ds-voice) 16%, transparent); }
 .ds-sound-title { display: grid; gap: 0.2rem; }
 .ds-sound-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; }
@@ -152,7 +169,7 @@ const GUI_CSS = `
 .ds-params > ag-slider { max-inline-size: 21.9rem; }
 .ds-params > [data-edited]::part(label)::after { content: ""; display: inline-block; inline-size: 0.5rem; block-size: 0.5rem; margin-inline-start: 0.4rem; border-radius: 50%; background: var(--ag-accent); }
 
-.ds-mixer { display: grid; gap: 0.35rem; }
+.ds-mixer, .ds-strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 .ds-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.75rem; padding: 0.35rem 0.5rem; border-radius: var(--ds-radius-small); --ag-accent: var(--ds-voice); --ag-on-accent: var(--ds-on-voice); }
 .ds-strip[data-selected="true"] { background: color-mix(in oklab, var(--ds-voice) 10%, var(--ds-card)); }
 .ds-strip ag-slider::part(label) { inline-size: 7.5rem; }
@@ -160,6 +177,20 @@ const GUI_CSS = `
 .ds-strip-switches { display: flex; gap: 0.35rem; }
 
 .ds-master { display: grid; gap: 0.9rem; }
+.ds-tuning { display: grid; gap: 0.9rem; }
+.ds-group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ds-group-head > h4 { margin: 0; font-size: 0.875rem; font-weight: 650; color: var(--ds-text); }
+.ds-preset-row { display: grid; gap: 0.35rem; max-inline-size: 26rem; }
+.ds-select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1.25rem; align-items: start; }
+.ds-field-stack { display: grid; gap: 0.35rem; min-inline-size: 0; }
+.ds-about { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--ds-muted); }
+.ds-tuning-readout { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0.55rem 0.75rem; background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-radius-small); font-variant-numeric: tabular-nums; }
+.ds-readout-item { display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.8125rem; }
+.ds-readout-item > dt { color: var(--ds-muted); font-weight: 550; }
+.ds-readout-item > dd { margin: 0; color: var(--ds-text); font-weight: 650; }
+.ds-pitch-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.ds-button.ds-chip { padding: 0.25rem 0.65rem; font-size: 0.8125rem; }
+.ds-button.ds-chip[data-current] { color: var(--ds-on-accent); background: var(--ds-accent); border-color: var(--ds-accent); }
 .ds-comp .ds-params { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
 .ds-comp { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 .ds-comp-view { display: grid; gap: 0.75rem; }
@@ -169,6 +200,16 @@ const GUI_CSS = `
 .ds-reduction { margin: 0; font-size: 0.8125rem; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
 
 @container drum-studio (max-width: 25rem) {
+	.ds-layout { padding: 0.4rem; }
+	.ds-card { padding: 0.55rem; }
+	.ds-pad-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0.35rem; }
+	.ds-pad { min-block-size: max(4.75rem, var(--ds-target)); padding: 0.4rem; }
+	.ds-pad-name { font-size: 0.8rem; }
+	.ds-pad-wave { inset-block-start: 48%; }
+	.ds-editor ag-tabs ui-tabs-tab > button { padding-inline: 0.28rem; font-size: 0.8125rem; }
+	.ds-bar-actions { gap: 0.25rem; }
+	.ds-bar-actions > .ds-cluster { gap: 0.2rem; }
+	.ds-bar-actions .ds-button, .drum-studio .ds-bar-actions :is(ag-file,ag-toggle) button { padding-inline: 0.5rem; }
 	/* Too narrow for one line, so each set of buttons fills its own. */
 	.ds-row > .ds-cluster { flex: 1 1 100%; }
 	.ds-row > .ds-cluster > * { flex: 1 1 0; }
@@ -177,10 +218,16 @@ const GUI_CSS = `
 @container drum-studio (min-width: 40rem) {
 	.ds-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.ds-bar > .kit-picker { grid-column: 1 / -1; }
+	.ds-pad-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container drum-editor (min-width: 34rem) {
 	.ds-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.ds-groups .ds-params { grid-template-columns: minmax(0, 1fr); }
-	.ds-pad-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 	.ds-comp { grid-template-columns: 13rem minmax(0, 1fr); }
+}
+@container drum-editor (max-width: 23rem) {
+	.ds-strip { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+	.ds-strip-switches > *, .ds-strip-switches button { flex: 1; inline-size: 100%; }
 }
 @container drum-studio (min-width: 60rem) {
 	.ds-bar { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); gap: 0.85rem 2rem; }

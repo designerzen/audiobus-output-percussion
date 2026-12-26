@@ -3,12 +3,22 @@ import {
 	DRUM_PAD_GROUPS,
 	EXTENDED_DRUM_PADS,
 	getVoiceHue,
+	isKitTuningPresetId,
+	isTuningTemperamentId,
+	KIT_TUNING_PRESETS,
+	TUNING_TEMPERAMENTS,
 	VoicePreviews,
 	type DrumPadDefinition,
 	type VoiceWaveform
 } from "../index.ts"
 import { installDrumKitStyle } from "../src/gui/drum-kit-style.ts"
-import { createButton, createSegmented, createSlider, make } from "../src/gui/gadgets.ts"
+import {
+	createButton,
+	createSegmented,
+	createSelect,
+	createSlider,
+	make
+} from "../src/gui/gadgets.ts"
 import { createKitPicker } from "../src/gui/kit-picker.ts"
 import { createDemoKit } from "./kit.ts"
 
@@ -99,12 +109,34 @@ const kitSelect = createKitPicker(kit.options.kitPreset, (value) => {
 		kit.configure({ kitPreset: value })
 	}
 })
+const voicingSelect = createSelect(
+	"Kit voicing",
+	KIT_TUNING_PRESETS.map(({ id, title }) => ({ name: title, value: id })),
+	kit.synth.getTuningSettings().voicing,
+	(value) => {
+		if (isKitTuningPresetId(value)) {
+			kit.synth.setTuningSettings({ voicing: value })
+			kit.configure({})
+		}
+	}
+)
+const temperamentSelect = createSelect(
+	"Temperament",
+	TUNING_TEMPERAMENTS.map(({ id, title }) => ({ name: title, value: id })),
+	kit.synth.getTuningSettings().temperament,
+	(value) => {
+		if (isTuningTemperamentId(value)) {
+			kit.synth.setTuningSettings({ temperament: value })
+			kit.configure({})
+		}
+	}
+)
 const tuning = createSlider({
 	label: "Tuning",
 	value: 0,
 	min: -24,
 	max: 24,
-	step: 1,
+	step: 0.5,
 	unit: "st",
 	onInput: (value) => kit.configure({ tuning: value }),
 	onReset() {
@@ -128,7 +160,15 @@ const decay = createSlider({
 const controls = make(
 	"section",
 	"groove ds-card",
-	make("div", "lab-controls", kitSelect.element, tuning.element, decay.element),
+	make(
+		"div",
+		"lab-controls",
+		kitSelect.element,
+		voicingSelect.element,
+		temperamentSelect.element,
+		tuning.element,
+		decay.element
+	),
 	make(
 		"div",
 		"ds-row",

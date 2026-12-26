@@ -113,6 +113,47 @@ describe("Drum Studio", () => {
 		expect(pad("kick").dataset.silent).toBe("false")
 	})
 
+	it("puts snare crunch first and keeps the displayed voicing in sync with edits and undo", () => {
+		const { pad, find, slide, button, synth } = setup()
+		pad("snare").click()
+		const preset = find(".ds-sound ui-select")
+		preset.dispatchEvent(new CustomEvent("valuechange", { detail: { value: "crunchy-cut" } }))
+		expect(synth.getVoiceCustomization("snare").drive).toBe(6.5)
+		expect(find(".ds-sound .ds-group").getAttribute("aria-label")).toBe("Crunch & snap")
+		expect(preset.getAttribute("default-value")).toBe("crunchy-cut")
+		slide('.ds-sound ag-slider[name="voice-bite"]', 43, "change")
+		expect(preset.getAttribute("default-value")).toBe("custom")
+		button("Undo").click()
+		expect(preset.getAttribute("default-value")).toBe("crunchy-cut")
+		expect(synth.getVoiceCustomization("snare").bite).toBe(0.78)
+	})
+
+	it("mixes pan, room and drive without changing level and restores stereo with undo", () => {
+		const { find, slide, button, synth, press } = setup()
+		for (const key of ["pan", "roomSend", "saturation"]) {
+			find(".ds-mixer ui-segmented-control").dispatchEvent(
+				new CustomEvent("valuechange", { detail: { value: key } })
+			)
+			slide(`.ds-mixer ag-slider[name="kick-${key}"]`, 60, "change")
+		}
+		expect(synth.getVoiceCustomization("kick")).toEqual({
+			pan: 0.6,
+			roomSend: 0.6,
+			saturation: 0.6
+		})
+		press("Solo Kick", true)
+		button("Clear solos").click()
+		expect(synth.getVoiceCustomization("kick").solo).toBeUndefined()
+		find(".ds-master ui-switch").dispatchEvent(
+			new CustomEvent("checkedchange", { detail: { value: false } })
+		)
+		expect(synth.getStereoEnabled()).toBe(false)
+		button("Undo").click()
+		expect(synth.getStereoEnabled()).toBe(true)
+		press("Show drum pads", false)
+		expect(find(".ds-pads").hidden).toBe(true)
+	})
+
 	it("changes the sound while a slider moves and saves once it settles", () => {
 		const { synth, slide, voicesChanged, find } = setup()
 		slide('.ds-sound ag-slider[label="Tune"]', 3, "input")
@@ -195,6 +236,43 @@ describe("Drum Studio", () => {
 		})
 		pad("kick").click()
 		expect(find(".ds-status").textContent).toBe("Audio is unavailable")
+	})
+
+	it("exposes Tuning tab controls, voice voicings, room ambience and master tone with undo", () => {
+		const { synth, find, button, slide, triggerPart } = setup()
+
+		// Tuning tab controls update synth tuning settings and are undoable.
+		const voicingControl = find('.ds-tuning ui-select[default-value="natural"]')
+		voicingControl.dispatchEvent(
+			new CustomEvent("valuechange", { detail: { value: "jazz-bebop" } })
+		)
+		expect(synth.getTuningSettings().voicing).toBe("jazz-bebop")
+
+		const tempControl = find('.ds-tuning ui-select[default-value="equal"]')
+		tempControl.dispatchEvent(new CustomEvent("valuechange", { detail: { value: "just" } }))
+		expect(synth.getTuningSettings().temperament).toBe("just")
+
+		button("432 Hz").click()
+		expect(synth.getTuningSettings().referencePitch).toBe(432)
+		expect(find(".ds-tuning-readout").textContent).toContain("Hz")
+
+		slide('.ds-tuning ag-slider[name="detune"]', 25, "change")
+		expect(synth.getTuningSettings().detune).toBe(25)
+
+		// Voice voicing picker in Sound panel applies a curated voicing and auditions it.
+		const voiceSelect = find('.ds-sound ui-select[default-value="kit-default"]')
+		voiceSelect.dispatchEvent(
+			new CustomEvent("valuechange", { detail: { value: "punchy-909" } })
+		)
+		expect(synth.getVoiceCustomization("kick").clickLevel).toBeGreaterThan(0)
+		expect(triggerPart).toHaveBeenCalled()
+
+		// Master tone preset applies bus EQ/character and Undo restores previous state.
+		const busSelect = find('.ds-master ui-select[default-value="clean"]')
+		busSelect.dispatchEvent(new CustomEvent("valuechange", { detail: { value: "warm-tape" } }))
+		expect(synth.getMasterTone().busDrive).toBeGreaterThan(0)
+		button("Undo").click()
+		expect(synth.getMasterTone().busDrive).toBe(0)
 	})
 })
 

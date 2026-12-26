@@ -61,6 +61,7 @@ export function createMockContext() {
 			...node(),
 			frequency: parameter(),
 			Q: parameter(),
+			gain: parameter(),
 			type: "highpass"
 		}),
 		createWaveShaper: () => ({ ...node(), curve: null, oversample: "none" }),

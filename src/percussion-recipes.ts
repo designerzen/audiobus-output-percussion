@@ -114,10 +114,14 @@ export class PercussionRecipes {
 		pitch: number,
 		custom?: Readonly<VoiceCustomization>,
 		/** The kit's version of this part, complete, in place of the part's own preset. */
-		kitVoice?: object
+		kitVoice?: object,
+		punch = 0
 	): void {
 		const customised = <T extends object>(preset: T | undefined): T | undefined =>
 			preset && applyVoiceParameters(part, (kitVoice as T | undefined) ?? preset, custom)
+		// Punch > 0 tightens the attack and lifts initial strike energy; Punch < 0 softens onset.
+		const attackScale = punch >= 0 ? 1 - punch * 0.65 : 1 + -punch * 4
+		const punchBoost = 1 + Math.max(0, punch) * 0.35
 		const oscillator = (type: OscillatorType, from: number, to = from, bend = 0) => {
 			const source = this.context.createOscillator()
 			source.type = type
@@ -169,8 +173,9 @@ export class PercussionRecipes {
 				if (delay > 0) {
 					gain.setValueAtTime(FLOOR, start)
 				}
-				const attackAt = Math.min(end, start + attack * scale)
-				gain.exponentialRampToValueAtTime(positive(level * velocity), attackAt)
+				const shapedAttack = Math.max(0, attack * attackScale * scale)
+				const attackAt = Math.min(end, start + shapedAttack)
+				gain.exponentialRampToValueAtTime(positive(level * velocity * punchBoost), attackAt)
 				if (decay > 0) {
 					gain.exponentialRampToValueAtTime(
 						positive(level * velocity * sustain),
@@ -293,6 +298,16 @@ export class PercussionRecipes {
 				tom.decay,
 				tom.sustain
 			)
+			if (tom.stickLevel && tom.stickLevel > 0) {
+				const stickTone = tom.stickTone ?? 2800
+				play(
+					noise(),
+					[filter("bandpass", stickTone, 1.4), filter("highpass", Math.max(300, stickTone * 0.35))],
+					Math.min(length, 0.018 * scale),
+					tom.stickLevel * 0.45 * (0.65 + velocity * 0.35),
+					0.0004
+				)
+			}
 			return
 		}
 		const hand = customised(HAND_DRUM_PRESETS[part])

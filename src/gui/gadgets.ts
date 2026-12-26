@@ -172,23 +172,28 @@ const onChoice = (control: HTMLElement, change: (value: string) => void) => {
 
 export function createSelect(
 	label: string,
-	choices: ReadonlyArray<{ name: string; value: string }>,
+	choices: ReadonlyArray<{ name: string; value: string; disabled?: boolean }>,
 	selected: string,
-	change: (value: string) => void
+	change: (value: string) => void,
+	name?: string
 ): ChoiceControl {
 	load(() => import("accessible-gadgets/src/components/select"))
 	const control = make("ui-select") as GadgetElement<{ value: string }>
+	if (name) {
+		control.setAttribute("name", name)
+	}
 	control.setAttribute("default-value", selected)
 	const caption = make("ui-select-label", "", make("label", "", label))
 	caption.setAttribute("as-child", "")
 	const trigger = make("button", "select-trigger", make("ui-select-value"))
 	trigger.type = "button"
 	const content = make("ui-select-content")
-	for (const { name, value } of choices) {
+	for (const { name, value, disabled } of choices) {
 		const indicator = make("ui-select-item-indicator", "", "✓")
 		indicator.setAttribute("aria-hidden", "true")
 		const item = make("ui-select-item", "", make("ui-select-item-text", "", name), indicator)
 		item.setAttribute("value", value)
+		item.toggleAttribute("disabled", Boolean(disabled))
 		content.append(item)
 	}
 	control.append(caption, make("ui-select-trigger", "", trigger), content)
