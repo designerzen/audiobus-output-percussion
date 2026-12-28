@@ -131,6 +131,8 @@ export type VoiceParameterKey =
 export interface VoiceCustomization extends Partial<Record<VoiceParameterKey, number>> {
 	/** Output gain multiplier (0–2, default 1). */
 	level?: number
+	/** Gain a voicing carries so it plays as loud as the others (default 1). Has no control of its own. */
+	trim?: number
 	/** Pitch offset in semitones (-24 to +24, default 0). */
 	tuning?: number
 	/** Fine pitch detune in cents (-100 to +100, default 0). */

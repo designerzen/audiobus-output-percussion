@@ -116,7 +116,9 @@ export class PercussionRecipes {
 		custom?: Readonly<VoiceCustomization>,
 		/** The kit's version of this part, complete, in place of the part's own preset. */
 		kitVoice?: object,
-		punch = 0
+		punch = 0,
+		/** Applied to the voice after its envelope; the room send leaves before that. */
+		balance = 1
 	): void {
 		const customised = <T extends object>(preset: T | undefined): T | undefined =>
 			preset && applyVoiceParameters(part, (kitVoice as T | undefined) ?? preset, custom)
@@ -190,7 +192,7 @@ export class PercussionRecipes {
 				envelope(dry.gain)
 				;(nodes.at(-1) ?? source).connect(dry)
 				const send = this.context.createGain()
-				send.gain.setValueAtTime(reverb, at)
+				send.gain.setValueAtTime(reverb * balance, at)
 				dry.connect(send)
 				send.connect(this.triangleRoomInput)
 				this.register(source, [...nodes, send, dry], part, at, end - at, (gain) => {

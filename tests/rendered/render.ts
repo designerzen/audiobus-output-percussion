@@ -1,5 +1,6 @@
 import { DRUM_KIT_PRESETS, type DrumKitPresetId } from "../../src/drum-kits.ts"
 import { DEFAULT_DRUM_COMPRESSOR_SETTINGS } from "../../src/drum-compressor.ts"
+import { getPartBalance } from "../../src/kit-balance.ts"
 import { KIT_TRIMS } from "../../src/level-trims.ts"
 import { PercussionSynth } from "../../src/percussion-synth.ts"
 import type { PercussionHit, PercussionKitSnapshot } from "../../src/percussion-types.ts"
@@ -31,21 +32,22 @@ const seeded = (seed: number) => () => {
 
 export async function render(options: RenderOptions): Promise<Float32Array[]> {
 	const { hits, seconds, kit, snapshot, volume = 0.55, seed = 1 } = options
+	const context = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE)
 	const random = Math.random
+	// Everything random is drawn while scheduling, so renders can run side by side.
 	Math.random = seeded(seed)
 	try {
-		const context = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE)
 		const synth = new PercussionSynth(context as unknown as AudioContext)
 		synth.setVolume(volume)
 		synth.importPreset({ ...(kit ? { kitPreset: kit } : {}), ...snapshot })
 		for (const { at, velocity = 1, ...hit } of hits) {
 			synth.trigger({ ...hit, velocity, triggerAt: at })
 		}
-		const buffer = await context.startRendering()
-		return [buffer.getChannelData(0), buffer.getChannelData(1)]
 	} finally {
 		Math.random = random
 	}
+	const buffer = await context.startRendering()
+	return [buffer.getChannelData(0), buffer.getChannelData(1)]
 }
 
 export const slice = (samples: Float32Array, from: number, to: number): Float32Array =>
@@ -54,8 +56,14 @@ export const slice = (samples: Float32Array, from: number, to: number): Float32A
 export const peak = (samples: Float32Array): number =>
 	samples.reduce((highest, sample) => Math.max(highest, Math.abs(sample)), 0)
 
-export const rms = (samples: Float32Array): number =>
-	Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length)
+export function rms(samples: Float32Array): number {
+	let sum = 0
+	// A plain loop: the level script calls this on hundreds of millions of samples.
+	for (let index = 0; index < samples.length; index++) {
+		sum += samples[index] * samples[index]
+	}
+	return Math.sqrt(sum / samples.length)
+}
 
 export const decibels = (level: number): number => 20 * Math.log10(Math.max(1e-9, level))
 
@@ -146,6 +154,7 @@ const api = {
 	SAMPLE_RATE,
 	kitIds: DRUM_KIT_PRESETS.map(({ id }) => id),
 	kitTrims: KIT_TRIMS,
+	getPartBalance,
 	voicings: Object.entries(VOICE_VOICINGS).flatMap(([family, voicings]) =>
 		voicings.map(({ id, patch }) => ({
 			key: `${family}/${id}`,

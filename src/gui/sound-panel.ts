@@ -395,6 +395,7 @@ export function createSoundPanel(studio: DrumStudio): SoundPanel {
 					}
 				)
 				const syncVoicing = () => {
+					// Moving the fader keeps the voicing, so the level is left out.
 					const {
 						mute: _mute,
 						solo: _solo,
@@ -404,9 +405,8 @@ export function createSoundPanel(studio: DrumStudio): SoundPanel {
 					const keys = Object.keys(settings) as (keyof typeof settings)[]
 					const match = voicings.find(
 						(v) =>
-							// Moving the fader keeps the voicing.
-							Object.keys(v.patch).filter((key) => key !== "level").length ===
-								keys.length && keys.every((key) => v.patch[key] === settings[key])
+							Object.keys(v.patch).length === keys.length &&
+							keys.every((key) => v.patch[key] === settings[key])
 					)
 					voicingSelect.set(match?.id ?? (keys.length ? "custom" : "kit-default"))
 					voicingAbout.textContent =

@@ -7,6 +7,7 @@ import {
 	type DrumKitPresetId
 } from "./drum-kits.ts"
 import { CHARACTER_HEADROOM, createCharacterCurve, type KitCharacter } from "./kit-character.ts"
+import { getPartBalance } from "./kit-balance.ts"
 import { KIT_TRIMS } from "./level-trims.ts"
 import {
 	COWBELL_VOICE,
@@ -117,8 +118,10 @@ function createCeilingCurve(size = 16385): Float32Array<ArrayBuffer> {
 
 interface PercussionVoice {
 	sources: AudioScheduledSourceNode[]
-	/** Follows the envelope and stays open until the voice is cut short. */
+	/** Follows the envelope, sets the drum's place in the mix and closes if the voice is cut short. */
 	fade: GainNode
+	/** Resting gain of `fade`. */
+	balance: number
 	nodes: AudioNode[]
 	part: string
 	startAt: number
@@ -150,6 +153,8 @@ interface SnareSaturationBus {
 	wet: GainNode
 	dry: GainNode
 	presence: BiquadFilterNode
+	/** The snare's place in the mix, after the drive so it never changes it. */
+	balance: GainNode
 	/** What the bus currently feeds. */
 	target?: AudioNode
 	nodes: AudioNode[]
@@ -639,6 +644,12 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 	}
 
+	/** Gain that places this drum in the mix. A voicing brings its own sound, so it is placed like the Studio's. */
+	private getBalance(part: string): number {
+		const voiced = this.customVoices.get(part)?.trim !== undefined
+		return 10 ** (getPartBalance(voiced ? DEFAULT_DRUM_KIT_PRESET : this.kitPreset, part) / 20)
+	}
+
 	private hasAnySolo(): boolean {
 		for (const custom of this.customVoices.values()) {
 			if (custom.solo) {
@@ -694,6 +705,7 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 		const needed =
 			(custom?.level ?? 1) !== 1 ||
+			(custom?.trim ?? 1) !== 1 ||
 			(custom?.tone ?? 0) !== 0 ||
 			(custom?.saturation ?? 0) > 0 ||
 			(custom?.roomSend ?? 0) > 0 ||
@@ -797,7 +809,7 @@ export class PercussionSynth implements IPercussionOutput {
 			sat > 0 ? SATURATION_REFERENCE / getSaturationLevel(SATURATION_REFERENCE * satDrive) : 1
 		for (const strip of strips.values()) {
 			this.ensureStripExtras(part, strip, custom)
-			const level = custom?.level ?? 1
+			const level = (custom?.level ?? 1) * (custom?.trim ?? 1)
 			// After the saturation when there is one, so the fader does not change the drive.
 			move(strip.input.gain, strip.satTrim ? 1 : level)
 			if (strip.lowpass && strip.highpass) {
@@ -862,6 +874,8 @@ export class PercussionSynth implements IPercussionOutput {
 		shaper.connect(tone)
 		tone.connect(wet)
 		wet.connect(presence)
+		const balance = this.context.createGain()
+		presence.connect(balance)
 		const bus: SnareSaturationBus = {
 			input,
 			drive,
@@ -869,7 +883,8 @@ export class PercussionSynth implements IPercussionOutput {
 			wet,
 			dry,
 			presence,
-			nodes: [input, dry, clean, drive, shaper, tone, wet, presence]
+			balance,
+			nodes: [input, dry, clean, drive, shaper, tone, wet, presence, balance]
 		}
 		this.snareBuses.set(part, bus)
 		return bus
@@ -1004,7 +1019,7 @@ export class PercussionSynth implements IPercussionOutput {
 	private fadeAndStopVoice(voice: PercussionVoice, at: number, release: number): void {
 		const stopAt = Math.min(voice.stopAt, at + release)
 		const gain = voice.fade.gain
-		gain.setValueAtTime(1, at)
+		gain.setValueAtTime(voice.balance, at)
 		gain.linearRampToValueAtTime(0, stopAt)
 		for (const source of voice.sources) {
 			source.stop(stopAt)
@@ -1092,7 +1107,8 @@ export class PercussionSynth implements IPercussionOutput {
 			pitchScale,
 			custom,
 			this.kitVoice(part),
-			punch
+			punch,
+			this.getBalance(part)
 		)
 	}
 
@@ -1314,10 +1330,11 @@ export class PercussionSynth implements IPercussionOutput {
 		// Route all four snare layers (wires, crack, body, shell) into one summed crunch & presence stage.
 		let snareDestination = this.throughStrip(part, this.destinationFor(part))
 		const bus = this.getSnareBus(part)
+		let balance = this.getBalance(part)
 		if (bus) {
 			if (bus.target !== snareDestination) {
-				bus.presence.disconnect()
-				bus.presence.connect(snareDestination)
+				bus.balance.disconnect()
+				bus.balance.connect(snareDestination)
 				bus.target = snareDestination
 			}
 			const mix = Math.min(1, Math.max(0, preset.crunchMix))
@@ -1334,6 +1351,8 @@ export class PercussionSynth implements IPercussionOutput {
 			if (bus.presence.gain) {
 				bus.presence.gain.setValueAtTime(bite * 10, at)
 			}
+			bus.balance.gain.setValueAtTime(balance, at)
+			balance = 1
 			snareDestination = bus.input
 		}
 
@@ -1379,7 +1398,8 @@ export class PercussionSynth implements IPercussionOutput {
 				gain.linearRampToValueAtTime(wirePeak, Math.min(endAt, at + attack))
 				gain.exponentialRampToValueAtTime(FLOOR, endAt)
 			},
-			snareDestination
+			snareDestination,
+			balance
 		)
 
 		const crackLength = Math.max(0.015, preset.crackLength * scale * dynamics.attackDecay)
@@ -1420,7 +1440,8 @@ export class PercussionSynth implements IPercussionOutput {
 				gain.linearRampToValueAtTime(crackPeak, Math.min(crackEndAt, at + attack))
 				gain.exponentialRampToValueAtTime(FLOOR, crackEndAt)
 			},
-			snareDestination
+			snareDestination,
+			balance
 		)
 
 		const pitchResponse = 0.94 + Math.min(1.25, velocity) * 0.1
@@ -1450,7 +1471,8 @@ export class PercussionSynth implements IPercussionOutput {
 				gain.linearRampToValueAtTime(bodyPeak, Math.min(bodyEndAt, at + attack))
 				gain.exponentialRampToValueAtTime(FLOOR, bodyEndAt)
 			},
-			snareDestination
+			snareDestination,
+			balance
 		)
 
 		const shellLength = Math.max(0.02, preset.shellLength * scale * dynamics.ringDecay)
@@ -1485,7 +1507,8 @@ export class PercussionSynth implements IPercussionOutput {
 				gain.linearRampToValueAtTime(shellPeak, Math.min(shellEndAt, at + attack))
 				gain.exponentialRampToValueAtTime(FLOOR, shellEndAt)
 			},
-			snareDestination
+			snareDestination,
+			balance
 		)
 	}
 
@@ -1657,7 +1680,8 @@ export class PercussionSynth implements IPercussionOutput {
 		velocity: number,
 		length: number,
 		scheduleEnvelope?: EnvelopeScheduler,
-		destination: AudioNode = this.throughStrip(part, this.destinationFor(part))
+		destination: AudioNode = this.throughStrip(part, this.destinationFor(part)),
+		balance = this.getBalance(part)
 	): void {
 		const duration = Math.max(0.015, length)
 		const envelope = this.context.createGain()
@@ -1676,11 +1700,13 @@ export class PercussionSynth implements IPercussionOutput {
 			}
 		}
 		const fade = this.context.createGain()
+		fade.gain.value = balance
 		envelope.connect(fade)
 		fade.connect(destination)
 		const voice: PercussionVoice = {
 			sources,
 			fade,
+			balance,
 			nodes: [...nodes, envelope, fade],
 			part,
 			startAt: at,

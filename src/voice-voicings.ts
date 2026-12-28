@@ -1,5 +1,5 @@
 import type { VoiceCustomization } from "./percussion-types.ts"
-import { VOICING_LEVELS } from "./level-trims.ts"
+import { VOICING_TRIMS } from "./level-trims.ts"
 import { getVoiceFamily, type VoiceFamily } from "./voice-parameters.ts"
 
 export interface VoiceVoicingPreset {
@@ -1195,7 +1195,7 @@ export const VOICE_VOICINGS = Object.freeze(
 			family,
 			voicings.map((voicing) => ({
 				...voicing,
-				patch: { ...voicing.patch, level: VOICING_LEVELS[`${family}/${voicing.id}`] ?? 1 }
+				patch: { ...voicing.patch, trim: VOICING_TRIMS[`${family}/${voicing.id}`] ?? 1 }
 			}))
 		])
 	)

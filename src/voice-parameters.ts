@@ -274,6 +274,7 @@ export const VOICE_PARAMETERS: Readonly<Record<VoiceFamily, readonly VoiceParame
 /** The channel settings every drum shares, whatever its synthesis engine. */
 export const VOICE_CHANNEL_LIMITS = Object.freeze({
 	level: { min: 0, max: 2, initial: 1 },
+	trim: { min: 0.05, max: 8, initial: 1 },
 	tuning: { min: -24, max: 24, initial: 0 },
 	fineTuning: { min: -100, max: 100, initial: 0 },
 	decay: { min: 0.15, max: 3, initial: 1 },

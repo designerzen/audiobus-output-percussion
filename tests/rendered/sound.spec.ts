@@ -158,6 +158,39 @@ test("every kit plays as loud as the Studio kit", async ({ page }) => {
 	expect(Math.max(...kits.map(({ peak }) => peak))).toBeLessThan(1)
 })
 
+test("every kit puts its snare and hats within reach of its kick", async ({ page }) => {
+	test.setTimeout(240_000)
+	const kits = await page.evaluate(async () => {
+		const { render, hitLoudness, kitIds, compressor } = window.drums
+		const measure = async (kit: (typeof kitIds)[number]) => {
+			const [kick, snare, hat, open] = await Promise.all(
+				["kick", "snare", "hatClosed", "hatOpen"].map(async (part) =>
+					hitLoudness(
+						await render({
+							kit,
+							hits: [{ part, at: 0.1 }],
+							seconds: 0.9,
+							volume: 0.05,
+							snapshot: { compressor: { ...compressor, compressorEnabled: false } }
+						})
+					)
+				)
+			)
+			return { kit, snare: snare - kick, hat: hat - kick, open: open - kick }
+		}
+		const measured: Awaited<ReturnType<typeof measure>>[] = []
+		for (const kit of kitIds) {
+			measured.push(await measure(kit))
+		}
+		return measured
+	})
+	const outside = kits.filter(
+		({ snare, hat, open }) =>
+			Math.abs(snare + 4) > 7 || Math.abs(hat + 14) > 7 || Math.abs(open + 8) > 8
+	)
+	expect(outside, "run `pnpm levels` after changing a kit").toEqual([])
+})
+
 test("the voicings of a family play equally loud", async ({ page }) => {
 	test.setTimeout(120_000)
 	const voicings = await page.evaluate(async () => {
