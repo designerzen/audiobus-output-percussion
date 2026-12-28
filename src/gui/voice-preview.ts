@@ -8,6 +8,8 @@ const BUCKETS = 180
 const LEAD = 0.1
 const MAX_SECONDS = 6
 const ROOM_TAIL = 0.45
+/** Quiet enough to stay clear of the output ceiling; the drawing is scaled back up. */
+const PREVIEW_VOLUME = 0.2
 /** Anything quieter than this, about -54 dB, is treated as silence at the end of a hit. */
 const SILENCE = 0.002
 
@@ -72,7 +74,7 @@ export async function renderVoiceWaveform(
 	const context = new OfflineAudioContext(1, Math.ceil((LEAD + seconds) * sampleRate), sampleRate)
 	const synth = new PercussionSynth(context as unknown as AudioContext)
 	const snapshot = source.exportPreset()
-	synth.output.gain.value = 1
+	synth.setVolume(PREVIEW_VOLUME)
 	synth.importPreset({
 		...snapshot,
 		stereoEnabled: false,
@@ -89,7 +91,10 @@ export async function renderVoiceWaveform(
 	const buffer = await context.startRendering()
 	synth.destroy()
 	return describeWaveform(
-		buffer.getChannelData(0).subarray(Math.floor(LEAD * sampleRate)),
+		buffer
+			.getChannelData(0)
+			.subarray(Math.floor(LEAD * sampleRate))
+			.map((sample) => sample / PREVIEW_VOLUME),
 		sampleRate
 	)
 }

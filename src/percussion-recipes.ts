@@ -23,6 +23,7 @@ import {
 	generateTriangleImpulse,
 	getSharedScrapeNoiseBuffer
 } from "./percussion-buffers.ts"
+import { setStartFrequency } from "./percussion-dynamics.ts"
 import { applyVoiceParameters } from "./voice-parameters.ts"
 import type { VoiceCustomization } from "./percussion-types.ts"
 
@@ -125,7 +126,7 @@ export class PercussionRecipes {
 		const oscillator = (type: OscillatorType, from: number, to = from, bend = 0) => {
 			const source = this.context.createOscillator()
 			source.type = type
-			source.frequency.setValueAtTime(positive(from * pitch), at)
+			setStartFrequency(source.frequency, positive(from * pitch), at)
 			if (bend > 0) {
 				source.frequency.exponentialRampToValueAtTime(positive(to * pitch), at + bend)
 			}
@@ -302,7 +303,10 @@ export class PercussionRecipes {
 				const stickTone = tom.stickTone ?? 2800
 				play(
 					noise(),
-					[filter("bandpass", stickTone, 1.4), filter("highpass", Math.max(300, stickTone * 0.35))],
+					[
+						filter("bandpass", stickTone, 1.4),
+						filter("highpass", Math.max(300, stickTone * 0.35))
+					],
 					Math.min(length, 0.018 * scale),
 					tom.stickLevel * 0.45 * (0.65 + velocity * 0.35),
 					0.0004
@@ -722,7 +726,8 @@ export class PercussionRecipes {
 		const end = at + duration
 		const stageScale = Math.min(scale, (duration * 0.65) / (options.attack + options.decay))
 		const startRatio = options.pitchStartRatio * (0.8 + velocity * 0.2) * pitchAttack
-		parameter.setValueAtTime(
+		setStartFrequency(
+			parameter,
 			(sine ? options.sineStart : options.triStart) * startRatio * pitch,
 			at
 		)

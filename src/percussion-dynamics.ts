@@ -147,6 +147,15 @@ export function resolvePercussionPitchEnvelope(
 	}
 }
 
+/**
+ * Sets a source's opening frequency. Chromium plays the first samples of an oscillator that starts
+ * inside a render block from the parameter's value before its first event, 440 Hz unless set here.
+ */
+export function setStartFrequency(parameter: AudioParam, frequency: number, at: number): void {
+	parameter.value = frequency
+	parameter.setValueAtTime(frequency, at)
+}
+
 export interface PitchFrequencies {
 	start: number
 	end: number
@@ -168,7 +177,7 @@ export function schedulePercussionPitchEnvelope(
 	const { startRatio, endRatio, startAt, endAt } = timing
 	const start = positive(frequencies.start, 1) * startRatio
 	const end = positive(frequencies.end, 1) * endRatio
-	parameter.setValueAtTime(start, startAt)
+	setStartFrequency(parameter, start, startAt)
 
 	const duration = Math.max(0, endAt - startAt)
 	if (duration === 0) {

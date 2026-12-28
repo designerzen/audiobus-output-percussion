@@ -7,6 +7,7 @@ import {
 	type DrumKitPresetId
 } from "./drum-kits.ts"
 import { CHARACTER_HEADROOM, createCharacterCurve, type KitCharacter } from "./kit-character.ts"
+import { KIT_TRIMS } from "./level-trims.ts"
 import {
 	COWBELL_VOICE,
 	HAT_VOICE_PRESETS,
@@ -22,6 +23,7 @@ import {
 	getVelocityTone,
 	resolvePercussionPitchEnvelope,
 	schedulePercussionPitchEnvelope,
+	setStartFrequency,
 	type PercussionDynamics
 } from "./percussion-dynamics.ts"
 import {
@@ -71,7 +73,8 @@ import { generateRoomImpulse } from "./room-impulse.ts"
 const FLOOR = 0.0001
 const CHOKE_RELEASE = 0.006
 const VOICE_STEAL_RELEASE = 0.005
-const MAX_VOICES_PER_PART = 6
+const MAX_HITS_PER_PART = 6
+const HAT_DRIFT_CENTS = 6
 const positive = (value: number) => Math.max(FLOOR, value)
 const noteNumberToFrequency = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 const TONE_OPEN = 20000
@@ -80,10 +83,42 @@ const TONE_LOW_CUT = 20
 const TONE_LOW_CUT_MAX = 6000
 
 const SHARED_SATURATION_CURVE = createSnareSaturationCurve()
+const SATURATION_REFERENCE = 0.6
+
+/** What the shared curve turns a positive input into. */
+const getSaturationLevel = (input: number): number =>
+	SHARED_SATURATION_CURVE[
+		Math.round(((Math.min(1, input) + 1) / 2) * (SHARED_SATURATION_CURVE.length - 1))
+	]
+
+/** Loudest level the clean paths below carry, where 1 is full scale. */
+const HEADROOM = 4
+const CEILING_KNEE = 0.8
+const CEILING = 0.98
+/** Wave shaper input is +-1, so signals enter these curves divided by `HEADROOM`. */
+const CEILING_CURVE = createCeilingCurve()
+const CLEAN_CURVE = new Float32Array([-HEADROOM, 0, HEADROOM])
+
+/** Leaves everything below the knee untouched and rounds peaks off under full scale. */
+function createCeilingCurve(size = 16385): Float32Array<ArrayBuffer> {
+	const curve = new Float32Array(size)
+	const room = CEILING - CEILING_KNEE
+	for (let index = 0; index < size; index++) {
+		const input = ((index * 2) / (size - 1) - 1) * HEADROOM
+		const level = Math.abs(input)
+		curve[index] =
+			level <= CEILING_KNEE
+				? input
+				: Math.sign(input) *
+					(CEILING_KNEE + room * Math.tanh((level - CEILING_KNEE) / room))
+	}
+	return curve
+}
 
 interface PercussionVoice {
 	sources: AudioScheduledSourceNode[]
-	envelope: GainNode
+	/** Follows the envelope and stays open until the voice is cut short. */
+	fade: GainNode
 	nodes: AudioNode[]
 	part: string
 	startAt: number
@@ -107,6 +142,7 @@ interface KitRoomBus {
 	impulseTone: number
 }
 
+/** One snare's drive and presence stage. Its mixer strip follows, so the fader never changes the drive. */
 interface SnareSaturationBus {
 	input: GainNode
 	drive: GainNode
@@ -114,6 +150,8 @@ interface SnareSaturationBus {
 	wet: GainNode
 	dry: GainNode
 	presence: BiquadFilterNode
+	/** What the bus currently feeds. */
+	target?: AudioNode
 	nodes: AudioNode[]
 }
 
@@ -126,7 +164,9 @@ interface VoiceStrip {
 	satShaper?: WaveShaperNode
 	satTrim?: GainNode
 	roomSend?: GainNode
+	/** Only for a drum with a pan of its own; the others keep their group's panner. */
 	panner?: StereoPannerNode
+	destination: AudioNode
 	nodes: AudioNode[]
 }
 
@@ -136,6 +176,9 @@ export type PercussionHitListener = (part: string, velocity: number, at: number)
 /** Small native Web Audio kit with PhotoSYNTH voice engines, shared effect buses, and per-voice customization. */
 export class PercussionSynth implements IPercussionOutput {
 	readonly output: GainNode
+	/** The player's volume and the kit's trim, ahead of the ceiling. */
+	private readonly level: GainNode
+	private readonly ceiling?: WaveShaperNode
 	private readonly input: GainNode
 	private readonly compressor: DynamicsCompressorNode
 	private readonly makeup: GainNode
@@ -149,7 +192,7 @@ export class PercussionSynth implements IPercussionOutput {
 	private readonly customVoices = new Map<string, VoiceCustomization>()
 	private readonly strips = new Map<string, Map<AudioNode, VoiceStrip>>()
 	private readonly hitListeners = new Set<PercussionHitListener>()
-	private snareSaturation?: SnareSaturationBus
+	private readonly snareBuses = new Map<string, SnareSaturationBus>()
 	private roomBus?: KitRoomBus
 	private snareReverbAmount = 0
 	private roomSettings: PercussionRoomSettings = { ...DEFAULT_PERCUSSION_ROOM }
@@ -163,25 +206,35 @@ export class PercussionSynth implements IPercussionOutput {
 	private readonly kitVoices = new Map<string, object>()
 	private kitCharacter?: Readonly<KitCharacter>
 	private characterNodes: AudioNode[] = []
+	private volume = 0.55
 
 	constructor(
 		private readonly context: AudioContext,
 		destination: AudioNode = context.destination
 	) {
 		this.output = context.createGain()
-		this.output.gain.value = 0.55
 		this.output.connect(destination)
 		this.input = context.createGain()
 		this.compressor = context.createDynamicsCompressor()
 		this.makeup = context.createGain()
 		this.dry = context.createGain()
 		this.wet = context.createGain()
+		this.level = context.createGain()
+		if (typeof context.createWaveShaper === "function") {
+			this.ceiling = context.createWaveShaper()
+			this.ceiling.curve = CEILING_CURVE
+			this.level.connect(this.ceiling)
+			this.ceiling.connect(this.output)
+		} else {
+			this.level.connect(this.output)
+		}
+		this.level.gain.value = this.outputLevel()
 		this.input.connect(this.dry)
-		this.dry.connect(this.output)
+		this.dry.connect(this.level)
 		this.input.connect(this.compressor)
 		this.compressor.connect(this.makeup)
 		this.makeup.connect(this.wet)
-		this.wet.connect(this.output)
+		this.wet.connect(this.level)
 		this.dry.gain.value = 0
 		this.wet.gain.value = 1
 		this.setCompressor(DEFAULT_DRUM_COMPRESSOR_SETTINGS)
@@ -207,11 +260,20 @@ export class PercussionSynth implements IPercussionOutput {
 				this.panners.set(group, panner)
 			}
 		}
-		this.createSnareSaturationBus()
 	}
 
 	setVolume(volume: number): void {
-		this.output.gain.setTargetAtTime(volume, this.context.currentTime, 0.01)
+		this.volume = volume
+		this.applyLevel()
+	}
+
+	private applyLevel(): void {
+		this.level.gain.setTargetAtTime(this.outputLevel(), this.context.currentTime, 0.01)
+	}
+
+	private outputLevel(): number {
+		const trim = 10 ** ((KIT_TRIMS[this.kitPreset] ?? 0) / 20)
+		return (this.volume * trim) / (this.ceiling ? HEADROOM : 1)
 	}
 
 	setCompressor(settings: Readonly<DrumCompressorSettings>): void {
@@ -308,6 +370,7 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 		this.recipes.forgetBuffers()
 		this.kitCharacter = preset.character
+		this.applyLevel()
 		this.applyMasterChain()
 	}
 
@@ -330,7 +393,9 @@ export class PercussionSynth implements IPercussionOutput {
 		const hasTone = this.hasMasterToneEdits()
 		const canFilter = typeof this.context.createBiquadFilter === "function"
 		const canShape = typeof this.context.createWaveShaper === "function"
-		const wanted = Boolean((character && canShape && canFilter) || (hasTone && (canFilter || canShape)))
+		const wanted = Boolean(
+			(character && canShape && canFilter) || (hasTone && (canFilter || canShape))
+		)
 		if (!wanted && this.characterNodes.length === 0) {
 			return
 		}
@@ -389,12 +454,19 @@ export class PercussionSynth implements IPercussionOutput {
 					: character?.bandwidth
 			if (canShape && (combinedDrive !== undefined || combinedBits !== undefined)) {
 				append(this.context.createGain()).gain.value = 1 / CHARACTER_HEADROOM
-				const shaper = append(this.context.createWaveShaper())
-				shaper.curve = createCharacterCurve({
-					bits: combinedBits,
-					companded: character?.companded,
-					drive: combinedDrive
-				})
+				if (combinedDrive !== undefined) {
+					const saturator = append(this.context.createWaveShaper())
+					saturator.curve = createCharacterCurve({ drive: combinedDrive })
+					saturator.oversample = "2x"
+				}
+				if (combinedBits !== undefined) {
+					// Not oversampled: the aliasing is what makes a coarse converter sound like one.
+					const converter = append(this.context.createWaveShaper())
+					converter.curve = createCharacterCurve({
+						bits: combinedBits,
+						companded: character?.companded
+					})
+				}
 				append(this.context.createGain()).gain.value = CHARACTER_HEADROOM
 			}
 			if (canFilter && combinedBandwidth) {
@@ -617,7 +689,7 @@ export class PercussionSynth implements IPercussionOutput {
 		const existing = this.strips.get(part)?.get(destination)
 		if (existing) {
 			// Lazily attach saturation or room send if edited after the strip was created.
-			this.ensureStripExtras(existing, custom)
+			this.ensureStripExtras(part, existing, custom)
 			return existing.input
 		}
 		const needed =
@@ -630,7 +702,7 @@ export class PercussionSynth implements IPercussionOutput {
 			return destination
 		}
 		const input = this.context.createGain()
-		const strip: VoiceStrip = { input, nodes: [input] }
+		const strip: VoiceStrip = { input, destination, nodes: [input] }
 		let last: AudioNode = input
 		const append = <T extends AudioNode>(node: T): T => {
 			last.connect(node)
@@ -643,18 +715,18 @@ export class PercussionSynth implements IPercussionOutput {
 			strip.lowpass.type = "lowpass"
 			strip.highpass = append(this.context.createBiquadFilter())
 			strip.highpass.type = "highpass"
+			if (strip.highpass.Q) {
+				// Flat above the cut; the default resonance would lift a low kick.
+				strip.highpass.Q.value = -3.01
+			}
 		}
 		if (typeof this.context.createWaveShaper === "function") {
 			strip.satDrive = append(this.context.createGain())
 			strip.satShaper = append(this.context.createWaveShaper())
-			strip.satShaper.curve = SHARED_SATURATION_CURVE
 			strip.satTrim = append(this.context.createGain())
 		}
-		if (!this.isSnareFamily(part) && typeof this.context.createStereoPanner === "function") {
-			strip.panner = append(this.context.createStereoPanner())
-		}
 		last.connect(destination)
-		this.ensureStripExtras(strip, custom)
+		this.ensureStripExtras(part, strip, custom)
 		let strips = this.strips.get(part)
 		if (!strips) {
 			this.strips.set(part, (strips = new Map()))
@@ -664,15 +736,35 @@ export class PercussionSynth implements IPercussionOutput {
 		return input
 	}
 
-	private ensureStripExtras(strip: VoiceStrip, custom: Readonly<VoiceCustomization> | undefined): void {
+	private ensureStripExtras(
+		part: string,
+		strip: VoiceStrip,
+		custom: Readonly<VoiceCustomization> | undefined
+	): void {
+		const end = strip.satTrim ?? strip.highpass ?? strip.input
+		if (
+			custom?.pan !== undefined &&
+			!strip.panner &&
+			!this.isSnareFamily(part) &&
+			typeof this.context.createStereoPanner === "function"
+		) {
+			const makeup = this.context.createGain()
+			// A centred panner costs 3 dB, which drums outside the pan groups do not pay otherwise.
+			makeup.gain.value = getPanGroupForPart(part) ? 1 : Math.SQRT2
+			strip.panner = this.context.createStereoPanner()
+			end.disconnect(strip.destination)
+			end.connect(makeup)
+			makeup.connect(strip.panner)
+			strip.panner.connect(strip.destination)
+			strip.nodes.push(makeup, strip.panner)
+		}
 		if ((custom?.roomSend ?? 0) > 0 && !strip.roomSend) {
 			if (!this.roomBus) {
 				this.createRoomBus()
 			}
 			if (this.roomBus) {
 				const tap = this.context.createGain()
-				const source = strip.satTrim ?? strip.highpass ?? strip.input
-				source.connect(tap)
+				end.connect(tap)
 				tap.connect(this.roomBus.wetInput)
 				strip.roomSend = tap
 				strip.nodes.push(tap)
@@ -699,19 +791,25 @@ export class PercussionSynth implements IPercussionOutput {
 		const lowpass = TONE_OPEN * (TONE_CLOSED / TONE_OPEN) ** Math.max(0, -tone)
 		const highpass = TONE_LOW_CUT * (TONE_LOW_CUT_MAX / TONE_LOW_CUT) ** Math.max(0, tone)
 		const sat = custom?.saturation ?? 0
-		// With sat = 0 the waveshaper runs near linear (tiny drive, unity trim).
-		const satDrive = sat > 0 ? 0.55 + sat * 4.5 : 0.12
-		const satTrim = sat > 0 ? 1 / (Math.tanh(satDrive * 2.2) / Math.tanh(2.2)) * (1 / Math.sqrt(1 + sat * 1.4)) : 1 / (Math.tanh(0.12 * 2.2) / Math.tanh(2.2))
+		// Peaks at the reference keep their level, so the drive adds grit from zero without a jump.
+		const satDrive = sat > 0 ? 0.1 + sat * 4.95 : 1
+		const satTrim =
+			sat > 0 ? SATURATION_REFERENCE / getSaturationLevel(SATURATION_REFERENCE * satDrive) : 1
 		for (const strip of strips.values()) {
-			this.ensureStripExtras(strip, custom)
-			move(strip.input.gain, custom?.level ?? 1)
+			this.ensureStripExtras(part, strip, custom)
+			const level = custom?.level ?? 1
+			// After the saturation when there is one, so the fader does not change the drive.
+			move(strip.input.gain, strip.satTrim ? 1 : level)
 			if (strip.lowpass && strip.highpass) {
 				move(strip.lowpass.frequency, Math.min(nyquist, lowpass))
 				move(strip.highpass.frequency, Math.min(nyquist, highpass))
 			}
-			if (strip.satDrive && strip.satTrim) {
+			if (strip.satShaper && strip.satDrive && strip.satTrim) {
+				// Without a curve the shaper passes sound through untouched.
+				strip.satShaper.curve = sat > 0 ? SHARED_SATURATION_CURVE : null
+				strip.satShaper.oversample = sat > 0 ? "2x" : "none"
 				move(strip.satDrive.gain, satDrive)
-				move(strip.satTrim.gain, satTrim)
+				move(strip.satTrim.gain, satTrim * level)
 			}
 			if (strip.roomSend) {
 				move(strip.roomSend.gain, custom?.roomSend ?? 0)
@@ -722,16 +820,23 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 	}
 
-	private createSnareSaturationBus(): void {
+	private getSnareBus(part: string): SnareSaturationBus | undefined {
+		const existing = this.snareBuses.get(part)
+		if (existing) {
+			return existing
+		}
 		if (
 			typeof this.context.createWaveShaper !== "function" ||
 			typeof this.context.createBiquadFilter !== "function"
 		) {
-			return
+			return undefined
 		}
-		const target = this.panners.get("snare") ?? this.input
 		const input = this.context.createGain()
 		const dry = this.context.createGain()
+		// Oversampling delays the crunch, so the clean path takes the same route to stay in phase.
+		const clean = this.context.createWaveShaper()
+		clean.curve = CLEAN_CURVE
+		clean.oversample = "2x"
 		const drive = this.context.createGain()
 		const shaper = this.context.createWaveShaper()
 		shaper.curve = SHARED_SATURATION_CURVE
@@ -750,22 +855,24 @@ export class PercussionSynth implements IPercussionOutput {
 			presence.gain.value = 0
 		}
 		input.connect(dry)
-		dry.connect(presence)
+		dry.connect(clean)
+		clean.connect(presence)
 		input.connect(drive)
 		drive.connect(shaper)
 		shaper.connect(tone)
 		tone.connect(wet)
 		wet.connect(presence)
-		presence.connect(target)
-		this.snareSaturation = {
+		const bus: SnareSaturationBus = {
 			input,
 			drive,
 			tone,
 			wet,
 			dry,
 			presence,
-			nodes: [input, dry, drive, shaper, tone, wet, presence]
+			nodes: [input, dry, clean, drive, shaper, tone, wet, presence]
 		}
+		this.snareBuses.set(part, bus)
+		return bus
 	}
 
 	private createRoomBus(): void {
@@ -824,9 +931,6 @@ export class PercussionSynth implements IPercussionOutput {
 		if (snarePanner) {
 			snarePanner.disconnect()
 			snarePanner.connect(snareInput)
-		} else if (this.snareSaturation) {
-			this.snareSaturation.presence.disconnect()
-			this.snareSaturation.presence.connect(snareInput)
 		}
 		for (const [group, panner] of this.panners) {
 			if (group !== "snare") {
@@ -880,31 +984,30 @@ export class PercussionSynth implements IPercussionOutput {
 		return tracker({ velocity, dynamicsAmount: this.tuningSettings.dynamicsAmount }, at)
 	}
 
+	/** Fades out the whole oldest hit, with every layer it is made of. */
 	private enforceVoiceCap(part: string, at: number): void {
-		let count = 0
-		let oldest: PercussionVoice | undefined
-		for (const voice of this.voices) {
-			if (voice.part === part && voice.stopAt > at) {
-				count++
-				if (!oldest || voice.startAt < oldest.startAt) {
-					oldest = voice
-				}
-			}
+		const ringing = [...this.voices].filter(
+			(voice) => voice.part === part && voice.startAt <= at && voice.stopAt > at
+		)
+		const hits = new Set(ringing.map(({ startAt }) => startAt))
+		if (hits.size < MAX_HITS_PER_PART) {
+			return
 		}
-		if (count >= MAX_VOICES_PER_PART && oldest) {
-			this.fadeAndStopVoice(oldest, at, VOICE_STEAL_RELEASE)
+		const oldest = Math.min(...hits)
+		for (const voice of ringing) {
+			if (voice.startAt === oldest) {
+				this.fadeAndStopVoice(voice, at, VOICE_STEAL_RELEASE)
+			}
 		}
 	}
 
 	private fadeAndStopVoice(voice: PercussionVoice, at: number, release: number): void {
 		const stopAt = Math.min(voice.stopAt, at + release)
-		const gain = voice.envelope.gain
-		if (typeof gain.cancelScheduledValues === "function") {
-			gain.cancelScheduledValues(at)
-		}
-		gain.exponentialRampToValueAtTime(FLOOR, stopAt)
+		const gain = voice.fade.gain
+		gain.setValueAtTime(1, at)
+		gain.linearRampToValueAtTime(0, stopAt)
 		for (const source of voice.sources) {
-			source.stop(at)
+			source.stop(stopAt)
 		}
 		voice.stopAt = at
 	}
@@ -945,11 +1048,7 @@ export class PercussionSynth implements IPercussionOutput {
 				? 2 ** (((Math.random() * 2 - 1) * this.tuningSettings.pitchHumanize) / 1200)
 				: 1
 		const pitchScale =
-			basePitch *
-			tuningRatio *
-			2 ** ((custom?.tuning ?? 0) / 12) *
-			fineRatio *
-			humanizeRatio
+			basePitch * tuningRatio * 2 ** ((custom?.tuning ?? 0) / 12) * fineRatio * humanizeRatio
 		const punch = custom?.punch ?? 0
 
 		if (part === "hatClosed" || part === "hatPedal") {
@@ -1048,7 +1147,10 @@ export class PercussionSynth implements IPercussionOutput {
 			endAt
 		)
 		const toneAmt = 0.3 * this.tuningSettings.dynamicsAmount
-		pitch.startRatio *= getVelocityTone(velocity, toneAmt) * dynamics.pitchAttack * (1 + Math.max(0, punch) * 0.2)
+		pitch.startRatio *=
+			getVelocityTone(velocity, toneAmt) *
+			dynamics.pitchAttack *
+			(1 + Math.max(0, punch) * 0.2)
 
 		const drive = preset.kickDrive ?? 1
 		const buildDriveChain = (): AudioNode[] => {
@@ -1059,6 +1161,7 @@ export class PercussionSynth implements IPercussionOutput {
 			driveGain.gain.setValueAtTime(drive * 0.75, at)
 			const shaper = this.context.createWaveShaper()
 			shaper.curve = SHARED_SATURATION_CURVE
+			shaper.oversample = "2x"
 			const trim = this.context.createGain()
 			trim.gain.setValueAtTime(1 / Math.sqrt(drive), at)
 			driveGain.connect(shaper)
@@ -1141,9 +1244,11 @@ export class PercussionSynth implements IPercussionOutput {
 			typeof this.context.createBiquadFilter === "function"
 		) {
 			const nyquist = this.context.sampleRate * 0.45
-			const clickTone = Math.min(nyquist, Math.max(200, (preset.clickTone ?? 3200) * Math.sqrt(pitchScale)))
-			const clickSource = this.context.createBufferSource()
-			clickSource.buffer = this.noise
+			const clickTone = Math.min(
+				nyquist,
+				Math.max(200, (preset.clickTone ?? 3200) * Math.sqrt(pitchScale))
+			)
+			const clickSource = this.noiseSource()
 			const clickBp = this.context.createBiquadFilter()
 			clickBp.type = "bandpass"
 			clickBp.frequency.setValueAtTime(clickTone, at)
@@ -1163,11 +1268,19 @@ export class PercussionSynth implements IPercussionOutput {
 					getVelocityTone(velocity, 0.45 * this.tuningSettings.dynamicsAmount) *
 					punchBoost
 			)
-			this.voiceGroup([clickSource], [clickBp, clickHp], part, at, clickPeak, clickLength, (gain) => {
-				gain.setValueAtTime(FLOOR, at)
-				gain.linearRampToValueAtTime(clickPeak, at + 0.0005)
-				gain.exponentialRampToValueAtTime(FLOOR, at + clickLength)
-			})
+			this.voiceGroup(
+				[clickSource],
+				[clickBp, clickHp],
+				part,
+				at,
+				clickPeak,
+				clickLength,
+				(gain) => {
+					gain.setValueAtTime(FLOOR, at)
+					gain.linearRampToValueAtTime(clickPeak, at + 0.0005)
+					gain.exponentialRampToValueAtTime(FLOOR, at + clickLength)
+				}
+			)
 		}
 	}
 
@@ -1199,27 +1312,32 @@ export class PercussionSynth implements IPercussionOutput {
 		const trim = preset.outputGain
 
 		// Route all four snare layers (wires, crack, body, shell) into one summed crunch & presence stage.
-		let snareDestination = this.destinationFor(part)
-		if (this.snareSaturation) {
+		let snareDestination = this.throughStrip(part, this.destinationFor(part))
+		const bus = this.getSnareBus(part)
+		if (bus) {
+			if (bus.target !== snareDestination) {
+				bus.presence.disconnect()
+				bus.presence.connect(snareDestination)
+				bus.target = snareDestination
+			}
 			const mix = Math.min(1, Math.max(0, preset.crunchMix))
 			const driveAmt = Math.max(1, preset.drive)
 			const wetMakeup = 1.15 / driveAmt ** 0.22
-			this.snareSaturation.dry.gain.setValueAtTime(1 - mix, at)
-			this.snareSaturation.wet.gain.setValueAtTime(mix * wetMakeup, at)
-			this.snareSaturation.drive.gain.setValueAtTime(driveAmt * 1.45, at)
-			this.snareSaturation.tone.frequency.setValueAtTime(safeHz(preset.crunchTone), at)
-			this.snareSaturation.presence.frequency.setValueAtTime(
+			bus.dry.gain.setValueAtTime((1 - mix) / HEADROOM, at)
+			bus.wet.gain.setValueAtTime(mix * wetMakeup, at)
+			bus.drive.gain.setValueAtTime(driveAmt * 1.45, at)
+			bus.tone.frequency.setValueAtTime(safeHz(preset.crunchTone), at)
+			bus.presence.frequency.setValueAtTime(
 				safeHz((2800 + bite * 1200) * Math.sqrt(pitchScale)),
 				at
 			)
-			if (this.snareSaturation.presence.gain) {
-				this.snareSaturation.presence.gain.setValueAtTime(bite * 10, at)
+			if (bus.presence.gain) {
+				bus.presence.gain.setValueAtTime(bite * 10, at)
 			}
-			snareDestination = this.snareSaturation.input
+			snareDestination = bus.input
 		}
 
-		const wireSource = this.context.createBufferSource()
-		wireSource.buffer = this.noise
+		const wireSource = this.noiseSource()
 		const bandpass = this.context.createBiquadFilter()
 		bandpass.type = "bandpass"
 		const bpStart = safeHz(preset.bandpassStart * brightness * pitchScale)
@@ -1266,8 +1384,7 @@ export class PercussionSynth implements IPercussionOutput {
 
 		const crackLength = Math.max(0.015, preset.crackLength * scale * dynamics.attackDecay)
 		const crackEndAt = at + crackLength
-		const crackSource = this.context.createBufferSource()
-		crackSource.buffer = this.noise
+		const crackSource = this.noiseSource()
 		const crackFilter = this.context.createBiquadFilter()
 		crackFilter.type = "bandpass"
 		if (crackFilter.Q) {
@@ -1311,7 +1428,8 @@ export class PercussionSynth implements IPercussionOutput {
 		const bodyEndAt = at + bodyLength
 		const bodyOsc = this.context.createOscillator()
 		bodyOsc.type = preset.type
-		bodyOsc.frequency.setValueAtTime(
+		setStartFrequency(
+			bodyOsc.frequency,
 			safeHz(preset.triStart * pitchResponse * dynamics.pitchAttack * pitchScale),
 			at
 		)
@@ -1339,7 +1457,8 @@ export class PercussionSynth implements IPercussionOutput {
 		const shellEndAt = at + shellLength
 		const shellOsc = this.context.createOscillator()
 		shellOsc.type = preset.shellType
-		shellOsc.frequency.setValueAtTime(
+		setStartFrequency(
+			shellOsc.frequency,
 			safeHz(
 				preset.triStart *
 					preset.shellRatio *
@@ -1379,16 +1498,19 @@ export class PercussionSynth implements IPercussionOutput {
 		pitchScale: number,
 		punch = 0
 	): void {
-		const brightness = getVelocityTone(velocity, 0.4 * this.tuningSettings.dynamicsAmount)
+		const dynamics = this.strikeDynamics(part, velocity, at)
+		const brightness =
+			getVelocityTone(velocity, 0.4 * this.tuningSettings.dynamicsAmount) *
+			dynamics.brightness
 		const nyquist = this.context.sampleRate * 0.45
 		const safeHz = (hz: number) => Math.min(nyquist, Math.max(20, hz * brightness))
-		const duration = Math.max(0.015, preset.length * scale)
+		const duration = Math.max(0.015, preset.length * scale * dynamics.wireDecay)
 		const endAt = at + duration
 		const attackMult = punch >= 0 ? 1 - punch * 0.5 : 1 + -punch * 4
 		const attackAt = Math.min(endAt, at + Math.max(0.0005, preset.attack * attackMult * scale))
 		const decayAt = Math.min(endAt, attackAt + Math.max(0.001, preset.decay * scale))
 		const releaseAt = Math.max(decayAt, endAt - Math.max(0.001, preset.release * scale))
-		const peak = positive(velocity * preset.metallicGain)
+		const peak = positive(velocity * preset.metallicGain * dynamics.ringGain)
 		const sustain = positive(peak * preset.sustain)
 
 		const bandpass = this.context.createBiquadFilter()
@@ -1421,14 +1543,21 @@ export class PercussionSynth implements IPercussionOutput {
 			}
 			centerRatio = Math.exp(logSum / preset.ratios.length)
 		}
+		// Real clusters run free, so no two strikes catch the oscillators lined up the same way.
+		const driftCents = HAT_DRIFT_CENTS * this.tuningSettings.dynamicsAmount
 		const oscillators: OscillatorNode[] = []
 		for (const ratio of preset.ratios) {
 			const effectiveRatio =
 				spread === 1 ? ratio : centerRatio * (ratio / centerRatio) ** spread
 			const source = this.context.createOscillator()
 			source.type = preset.type
-			source.frequency.setValueAtTime(
-				Math.min(nyquist, Math.max(20, preset.fundamental * effectiveRatio * pitchScale)),
+			const drift = 2 ** (((Math.random() * 2 - 1) * driftCents) / 1200)
+			setStartFrequency(
+				source.frequency,
+				Math.min(
+					nyquist,
+					Math.max(20, preset.fundamental * effectiveRatio * pitchScale * drift)
+				),
 				at
 			)
 			source.connect(bandpass)
@@ -1452,8 +1581,7 @@ export class PercussionSynth implements IPercussionOutput {
 		)
 
 		if (preset.noiseGain && preset.noiseGain > 0) {
-			const noiseSource = this.context.createBufferSource()
-			noiseSource.buffer = this.noise
+			const noiseSource = this.noiseSource()
 			const noiseHp = this.context.createBiquadFilter()
 			noiseHp.type = "highpass"
 			noiseHp.frequency.value = safeHz(preset.noiseHighpass ?? 4200)
@@ -1462,7 +1590,7 @@ export class PercussionSynth implements IPercussionOutput {
 			noiseLp.frequency.value = safeHz(preset.noiseLowpass ?? 11500)
 			noiseSource.connect(noiseHp)
 			noiseHp.connect(noiseLp)
-			const noisePeak = positive(velocity * preset.noiseGain)
+			const noisePeak = positive(velocity * preset.noiseGain * dynamics.wireGain)
 			this.voiceGroup(
 				[noiseSource],
 				[noiseHp, noiseLp],
@@ -1506,11 +1634,19 @@ export class PercussionSynth implements IPercussionOutput {
 		const oscillators = [voice.startFrequency, voice.endFrequency].map((frequency) => {
 			const source = this.context.createOscillator()
 			source.type = "square"
-			source.frequency.setValueAtTime(frequency * pitchScale, at)
+			setStartFrequency(source.frequency, frequency * pitchScale, at)
 			source.connect(bandpass)
 			return source
 		})
 		this.voiceGroup(oscillators, [bandpass], part, at, velocity * voice.outputGain, duration)
+	}
+
+	/** Steady noise. `voiceGroup` starts looped sources at a random point, so hits differ. */
+	private noiseSource(): AudioBufferSourceNode {
+		const source = this.context.createBufferSource()
+		source.buffer = this.noise
+		source.loop = true
+		return source
 	}
 
 	private voiceGroup(
@@ -1521,7 +1657,7 @@ export class PercussionSynth implements IPercussionOutput {
 		velocity: number,
 		length: number,
 		scheduleEnvelope?: EnvelopeScheduler,
-		destination: AudioNode = this.destinationFor(part)
+		destination: AudioNode = this.throughStrip(part, this.destinationFor(part))
 	): void {
 		const duration = Math.max(0.015, length)
 		const envelope = this.context.createGain()
@@ -1539,11 +1675,13 @@ export class PercussionSynth implements IPercussionOutput {
 				source.connect(envelope)
 			}
 		}
-		envelope.connect(this.throughStrip(part, destination))
+		const fade = this.context.createGain()
+		envelope.connect(fade)
+		fade.connect(destination)
 		const voice: PercussionVoice = {
 			sources,
-			envelope,
-			nodes: [...nodes, envelope],
+			fade,
+			nodes: [...nodes, envelope, fade],
 			part,
 			startAt: at,
 			stopAt: at + duration + 0.01,
@@ -1567,7 +1705,12 @@ export class PercussionSynth implements IPercussionOutput {
 		}
 		for (const source of sources) {
 			source.onended = () => releaseNode(source)
-			source.start(at)
+			const { loop, buffer } = source as Partial<AudioBufferSourceNode>
+			if (loop && buffer) {
+				;(source as AudioBufferSourceNode).start(at, Math.random() * buffer.duration)
+			} else {
+				source.start(at)
+			}
 			source.stop(at + duration + 0.01)
 		}
 	}
@@ -1577,7 +1720,14 @@ export class PercussionSynth implements IPercussionOutput {
 		for (const tracker of this.dynamics.values()) {
 			tracker.reset()
 		}
+		const now = this.context.currentTime
 		for (const voice of this.voices) {
+			if (voice.startAt < now) {
+				if (voice.stopAt > now) {
+					this.fadeAndStopVoice(voice, now, CHOKE_RELEASE)
+				}
+				continue
+			}
 			voice.disposed = true
 			for (const source of voice.sources) {
 				source.stop()
@@ -1586,8 +1736,8 @@ export class PercussionSynth implements IPercussionOutput {
 			for (const node of voice.nodes) {
 				node.disconnect()
 			}
+			this.voices.delete(voice)
 		}
-		this.voices.clear()
 	}
 
 	destroy(): void {
@@ -1597,12 +1747,12 @@ export class PercussionSynth implements IPercussionOutput {
 			node.disconnect()
 		}
 		this.characterNodes = []
-		if (this.snareSaturation) {
-			for (const node of this.snareSaturation.nodes) {
+		for (const bus of this.snareBuses.values()) {
+			for (const node of bus.nodes) {
 				node.disconnect()
 			}
-			this.snareSaturation = undefined
 		}
+		this.snareBuses.clear()
 		for (const panner of this.panners.values()) {
 			panner.disconnect()
 		}
@@ -1623,6 +1773,8 @@ export class PercussionSynth implements IPercussionOutput {
 			this.roomBus = undefined
 		}
 		this.output.disconnect()
+		this.level.disconnect()
+		this.ceiling?.disconnect()
 		this.input.disconnect()
 		this.compressor.disconnect()
 		this.makeup.disconnect()

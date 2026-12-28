@@ -26,6 +26,8 @@ jobs:
             - run: pnpm install
             - run: pnpm type-check
             - run: pnpm test
+            - run: pnpm exec playwright install --with-deps chromium
+            - run: pnpm test:rendered
             - run: pnpm build
             - uses: actions/configure-pages@v5
             - uses: actions/upload-pages-artifact@v3

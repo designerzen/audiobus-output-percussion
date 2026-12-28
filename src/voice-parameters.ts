@@ -326,6 +326,11 @@ export function getVoiceFamily(part: string): VoiceFamily | undefined {
 	return VOICES.get(part)?.family
 }
 
+/** A typical drum of the family, for measuring sounds that suit all of them. */
+export function getPartForFamily(family: VoiceFamily): string {
+	return Object.keys(FAMILY_PRESETS.find(([name]) => name === family)![1])[0]
+}
+
 export function getVoiceParameters(part: string): readonly VoiceParameterSpec[] {
 	const family = getVoiceFamily(part)
 	return family ? VOICE_PARAMETERS[family] : []

@@ -17,6 +17,10 @@
 		"./stereo": "./src/percussion-stereo.ts",
 		"./tuning": "./src/percussion-tuning.ts",
 		"./compressor": "./src/drum-compressor.ts",
+		"./feel": "./src/drum-feel.ts",
+		"./styles": "./src/drum-styles.ts",
+		"./patterns": "./src/drum-patterns.ts",
+		"./break-player": "./src/drum-break-player.ts",
 		"./note-map": "./src/percussion-note-map.ts",
 		"./gui": "./src/gui/drum-kit-gui.ts"
 	},
@@ -34,7 +38,9 @@
 		"build": "vite build",
 		"preview": "vite preview --host 127.0.0.1",
 		"type-check": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vitest run",
+		"test:rendered": "playwright test",
+		"levels": "node scripts/measure-levels.mjs"
 	},
 	"repository": {
 		"type": "git",
@@ -44,6 +50,7 @@
 		"accessible-gadgets": "github:designerzen/accessible-gadgets"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.66.1",
 		"happy-dom": "^21.0.4",
 		"typescript": "~7.1.2",
 		"vite": "^8.4.5",

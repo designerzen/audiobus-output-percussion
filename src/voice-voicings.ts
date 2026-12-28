@@ -1,4 +1,5 @@
 import type { VoiceCustomization } from "./percussion-types.ts"
+import { VOICING_LEVELS } from "./level-trims.ts"
 import { getVoiceFamily, type VoiceFamily } from "./voice-parameters.ts"
 
 export interface VoiceVoicingPreset {
@@ -8,8 +9,7 @@ export interface VoiceVoicingPreset {
 	readonly patch: Readonly<VoiceCustomization>
 }
 
-/** Curated per-family voicings users can audition and layer onto any kit. */
-export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingPreset[]>> =
+const UNMATCHED_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingPreset[]>> =
 	Object.freeze({
 		kick: [
 			{
@@ -180,7 +180,8 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 			{
 				id: "crunchy-cut",
 				title: "Crunchy Mix Cutter",
-				description: "Summed body-and-wire crunch with 3.5 kHz bite built to slice dense mixes.",
+				description:
+					"Summed body-and-wire crunch with 3.5 kHz bite built to slice dense mixes.",
 				patch: {
 					triStart: 245,
 					triEnd: 172,
@@ -206,7 +207,8 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 			{
 				id: "breakbeat-crunch",
 				title: "Breakbeat Crunch",
-				description: "Overdriven funk-break snare with gritty harmonic bark and snappy tail.",
+				description:
+					"Overdriven funk-break snare with gritty harmonic bark and snappy tail.",
 				patch: {
 					triStart: 265,
 					triEnd: 188,
@@ -928,7 +930,13 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 				id: "warm-cross-stick",
 				title: "Warm Cross Stick",
 				description: "Hollow maple click for ballads and reggae.",
-				patch: { octave: 0.95, bandpass: 1850, bandpassQ: 4.8, highpass: 520, roomSend: 0.28 }
+				patch: {
+					octave: 0.95,
+					bandpass: 1850,
+					bandpassQ: 4.8,
+					highpass: 520,
+					roomSend: 0.28
+				}
 			},
 			{
 				id: "hollow-block",
@@ -1076,7 +1084,13 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 				id: "crisp-tamb",
 				title: "Crisp Brass Tambourine",
 				description: "Bright cutting jingles with tight rattle.",
-				patch: { noiseLevel: 0.45, attack: 0.002, bandpass: 8200, bandpassQ: 1.2, highpass: 3800 }
+				patch: {
+					noiseLevel: 0.45,
+					attack: 0.002,
+					bandpass: 8200,
+					bandpassQ: 1.2,
+					highpass: 3800
+				}
 			},
 			{
 				id: "warm-sleigh",
@@ -1123,7 +1137,13 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 				id: "fast-guiro",
 				title: "Fast Crisp Guiro",
 				description: "Rapid bright gourd scrape.",
-				patch: { strokes: 18, spacing: 0.012, bodyLevel: 0.35, bandpass: 3400, bandpassQ: 2.2 }
+				patch: {
+					strokes: 18,
+					spacing: 0.012,
+					bodyLevel: 0.35,
+					bandpass: 3400,
+					bandpassQ: 2.2
+				}
 			},
 			{
 				id: "slow-ratchet",
@@ -1167,6 +1187,19 @@ export const VOICE_VOICINGS: Readonly<Record<VoiceFamily, readonly VoiceVoicingP
 			}
 		]
 	})
+
+/** Curated per-family voicings users can audition and layer onto any kit, matched for loudness. */
+export const VOICE_VOICINGS = Object.freeze(
+	Object.fromEntries(
+		Object.entries(UNMATCHED_VOICINGS).map(([family, voicings]) => [
+			family,
+			voicings.map((voicing) => ({
+				...voicing,
+				patch: { ...voicing.patch, level: VOICING_LEVELS[`${family}/${voicing.id}`] ?? 1 }
+			}))
+		])
+	)
+) as unknown as Readonly<Record<VoiceFamily, readonly VoiceVoicingPreset[]>>
 
 export function getVoiceVoicings(part: string): readonly VoiceVoicingPreset[] {
 	const family = getVoiceFamily(part)
