@@ -1,4 +1,12 @@
 import type { DrumGroove, DrumParts } from "./percussion-types.ts"
+import {
+	getJoiningPulse,
+	getPulseTime,
+	hasLostPulseGrid,
+	PULSE_GRID_LATE_SECONDS,
+	PULSE_GRID_SAFETY_SECONDS,
+	type PulseGrid
+} from "./pulse-grid.ts"
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
 export const lcm = (a: number, b: number): number => (a / gcd(a, b)) * b
@@ -214,4 +222,129 @@ export function getDrumPartTime(
 			(parts.quarterDuration ?? 0) *
 			(parts.feelAmount ?? 1)
 	)
+}
+
+export interface DrumStepSchedulerArranger {
+	getStepDuration(bpm?: number): number
+	skipSteps(count: number): void
+}
+
+export interface DrumStepAdvanceOptions {
+	arranger: DrumStepSchedulerArranger | null | undefined
+	tickAt: number
+	bpm: number
+	now: number
+	lookahead?: number
+	grid?: Readonly<PulseGrid> | null
+}
+
+export interface DrumStepScheduler {
+	/** Reset phase; pass `joinAt` to begin on a specific pulse-grid beat instead of the next one. */
+	reset(joinAt?: number): void
+	/** Advance and return reusable array of AudioContext step trigger times for this clock tick. */
+	advance(options: DrumStepAdvanceOptions): number[]
+}
+
+/**
+ * Reuse existing clock callbacks. Missed steps advance phase without replaying
+ * stale audio. Supports both free-running audio-time scheduling and counted external pulse grids.
+ */
+export const createDrumStepScheduler = (): DrumStepScheduler => {
+	let source: DrumStepSchedulerArranger | undefined
+	let nextAt: number | undefined
+	let previousDuration: number | undefined
+	let nextPulse: number | undefined
+	let joinPulse: number | undefined
+	const times: number[] = []
+
+	const advanceOnGrid = ({
+		arranger,
+		tickAt,
+		bpm,
+		now,
+		horizon,
+		grid
+	}: {
+		arranger: DrumStepSchedulerArranger
+		tickAt: number
+		bpm: number
+		now: number
+		horizon: number
+		grid: Readonly<PulseGrid>
+	}): number[] => {
+		const stepPulses = ((arranger.getStepDuration(bpm) * bpm) / 60) * grid.pulsesPerBeat
+		if (
+			source !== arranger ||
+			nextPulse === undefined ||
+			hasLostPulseGrid(grid, nextPulse, stepPulses)
+		) {
+			nextPulse =
+				joinPulse !== undefined && joinPulse >= grid.pulse
+					? joinPulse
+					: getJoiningPulse(
+							grid,
+							tickAt,
+							source === arranger && nextPulse === undefined ? nextAt : undefined
+						)
+			joinPulse = undefined
+			source = arranger
+		}
+		const lateBy = now - getPulseTime(grid, tickAt, nextPulse)
+		if (lateBy > PULSE_GRID_LATE_SECONDS) {
+			const missed = Math.ceil(
+				(lateBy + PULSE_GRID_SAFETY_SECONDS) / (stepPulses * grid.pulseDuration)
+			)
+			arranger.skipSteps(missed)
+			nextPulse += missed * stepPulses
+		}
+		nextAt = getPulseTime(grid, tickAt, nextPulse)
+		while (nextAt <= horizon + 1e-6 && times.length < 4) {
+			times.push(Math.max(nextAt, now + PULSE_GRID_SAFETY_SECONDS))
+			nextPulse += stepPulses
+			nextAt = getPulseTime(grid, tickAt, nextPulse)
+		}
+		return times
+	}
+
+	return {
+		reset(joinAt?: number) {
+			source = undefined
+			nextAt = undefined
+			nextPulse = undefined
+			joinPulse = joinAt
+		},
+		advance({ arranger, tickAt, bpm, now, lookahead = 0, grid = null }) {
+			times.length = 0
+			if (!arranger || !Number.isFinite(tickAt) || !(bpm > 0)) {
+				return times
+			}
+			const horizon = tickAt + lookahead
+			if (grid) {
+				return advanceOnGrid({ arranger, tickAt, bpm, now, horizon, grid })
+			}
+			const duration = arranger.getStepDuration(bpm)
+			if (nextPulse !== undefined) {
+				nextPulse = undefined
+				previousDuration = duration
+			}
+			if (source !== arranger) {
+				source = arranger
+				nextAt = horizon
+				previousDuration = duration
+			} else if (duration !== previousDuration && nextAt !== undefined && previousDuration) {
+				nextAt = horizon + (Math.max(0, nextAt - horizon) / previousDuration) * duration
+				previousDuration = duration
+			}
+			if (nextAt !== undefined && nextAt < now + 0.003) {
+				const missed = Math.ceil((now + 0.003 - nextAt) / duration)
+				arranger.skipSteps(missed)
+				nextAt += missed * duration
+			}
+			while (nextAt !== undefined && nextAt <= horizon + 1e-6 && times.length < 4) {
+				times.push(nextAt)
+				nextAt += duration
+			}
+			return times
+		}
+	}
 }

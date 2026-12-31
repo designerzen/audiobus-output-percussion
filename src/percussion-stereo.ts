@@ -196,3 +196,126 @@ const PAN_GROUP_BY_PART: Readonly<Record<string, string>> = Object.freeze({
 export function getPanGroupForPart(part: string): string | undefined {
 	return PAN_GROUP_BY_PART[part]
 }
+
+export interface PerformanceDrumStereoPan {
+	snare: number
+	tom: number
+}
+
+/**
+ * Opposite snare / tom panning driven by a live performance control (-1..1).
+ */
+export function getPerformanceDrumStereoPan(
+	control: number,
+	enabled = true
+): PerformanceDrumStereoPan {
+	const snare = enabled && Number.isFinite(control) ? clamp(control, -1, 1) : 0
+	return {
+		snare,
+		tom: snare === 0 ? 0 : snare * -1
+	}
+}
+
+export interface PercussionPanBusOptions {
+	modulate?: boolean
+	stereoEnabled?: boolean
+	rate?: number
+	depth?: number
+}
+
+export interface PercussionPanBus {
+	input: AudioNode
+	setPan(value?: number, triggerAt?: number): number
+	setStereoEnabled(value: boolean, triggerAt?: number): boolean
+	destroy(): void
+}
+
+/**
+ * Create a percussion pan bus with an optional, lazily-started oscillator-driven shimmer
+ * (used for crash cymbals so mono playback and static pan buses carry no LFO cost).
+ */
+export function createPercussionPanBus(
+	audioContext: BaseAudioContext,
+	destination: AudioNode,
+	{ modulate = false, stereoEnabled = true, rate = 2.2, depth = 0.62 }: PercussionPanBusOptions = {}
+): PercussionPanBus {
+	if (typeof audioContext.createStereoPanner !== "function") {
+		return {
+			input: destination,
+			setPan: () => 0,
+			setStereoEnabled: () => false,
+			destroy: () => {}
+		}
+	}
+
+	const panner = audioContext.createStereoPanner()
+	panner.connect(destination)
+	let enabled = Boolean(stereoEnabled)
+	let requestedPan = 0
+	let lfo: OscillatorNode | null = null
+	let lfoDepth: GainNode | null = null
+
+	const ensureModulator = (): boolean => {
+		if (
+			lfo ||
+			!modulate ||
+			typeof audioContext.createOscillator !== "function" ||
+			typeof audioContext.createGain !== "function"
+		) {
+			return Boolean(lfo)
+		}
+		lfo = audioContext.createOscillator()
+		lfoDepth = audioContext.createGain()
+		lfo.type = "sine"
+		lfo.frequency.setValueAtTime(rate, audioContext.currentTime)
+		lfoDepth.gain.setValueAtTime(0, audioContext.currentTime)
+		lfo.connect(lfoDepth)
+		lfoDepth.connect(panner.pan)
+		lfo.start(audioContext.currentTime)
+		return true
+	}
+
+	const applyPan = (triggerAt = audioContext.currentTime): number => {
+		const shouldShimmer = enabled && modulate && requestedPan !== 0 && ensureModulator()
+		const modulationDepth = shouldShimmer ? depth : 0
+		const staticPan = enabled ? requestedPan * (1 - modulationDepth) : 0
+		panner.pan.setValueAtTime(staticPan, triggerAt)
+		lfoDepth?.gain.setValueAtTime(modulationDepth, triggerAt)
+		return enabled ? requestedPan : 0
+	}
+
+	return {
+		input: panner,
+		setPan(value = 0, triggerAt = audioContext.currentTime) {
+			const nextPan = clamp(Number(value) || 0, -1, 1)
+			if (nextPan === requestedPan) {
+				return enabled ? requestedPan : 0
+			}
+			requestedPan = nextPan
+			return applyPan(triggerAt)
+		},
+		setStereoEnabled(value: boolean, triggerAt = audioContext.currentTime) {
+			const nextEnabled = Boolean(value)
+			if (nextEnabled === enabled) {
+				return enabled
+			}
+			enabled = nextEnabled
+			applyPan(triggerAt)
+			return enabled
+		},
+		destroy() {
+			if (lfo) {
+				try {
+					lfo.stop()
+					lfo.disconnect()
+				} catch {
+					// Already stopped
+				}
+				lfo = null
+			}
+			lfoDepth?.disconnect()
+			lfoDepth = null
+			panner.disconnect()
+		}
+	}
+}

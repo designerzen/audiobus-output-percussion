@@ -935,6 +935,19 @@ export const STYLE_DRUM_GROOVES: Readonly<Record<string, DrumGroove>> = {
 			[11, 52]
 		]
 	}),
+	lullaby: pattern(6, [6, 8], [3, 3], {
+		kick: [
+			[0, 62],
+			[3, 40]
+		],
+		triangleMute: [[0, 40]],
+		jingleBell: [
+			[0, 46],
+			[2, 24],
+			[3, 38],
+			[5, 26]
+		]
+	}),
 	"hip-hop": pattern(
 		16,
 		[4, 4],

@@ -18,6 +18,8 @@
 		"./tuning": "./src/percussion-tuning.ts",
 		"./compressor": "./src/drum-compressor.ts",
 		"./feel": "./src/drum-feel.ts",
+		"./pulse-grid": "./src/pulse-grid.ts",
+		"./photosynth-presets": "./src/photosynth-presets.ts",
 		"./styles": "./src/drum-styles.ts",
 		"./patterns": "./src/drum-patterns.ts",
 		"./break-player": "./src/drum-break-player.ts",

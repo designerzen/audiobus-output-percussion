@@ -1,4 +1,5 @@
 import type { DrumGroove } from "./percussion-types.ts"
+import { getDrumGrid, lcm } from "./drum-feel.ts"
 import { STYLE_DRUM_GROOVES } from "./drum-styles.ts"
 
 export const drumRollSequence = Array.from({ length: 16 }, (_, i) => Math.round((i * 255) / 15))
@@ -85,14 +86,42 @@ export const createCompositeDrumGroove = (grooves: readonly DrumGroove[]): DrumG
 		return selected[0]
 	}
 
-	const length = selected.reduce(
+	const annotated = selected.some((item) => item.stepsPerBar)
+	const grids = selected.map((item) => getDrumGrid(item))
+	const resolution = annotated
+		? grids.reduce((value, grid) => lcm(value, Math.round(grid.stepsPerBeat * 2)), 2) / 2
+		: 1
+	const expanded: DrumGroove[] = annotated
+		? selected.map((item, index) => {
+				const factor = resolution / grids[index].stepsPerBeat
+				const result = {} as DrumGroove
+				for (const lane of COMPOSITE_DRUM_LANES) {
+					const sequence = item[lane]
+					if (!Array.isArray(sequence)) {
+						continue
+					}
+					const out = Array<number>(Math.round(sequence.length * factor)).fill(0)
+					sequence.forEach((velocity, step) => {
+						out[Math.round(step * factor)] = velocity
+					})
+					result[lane] = out
+				}
+				return result
+			})
+		: [...selected]
+
+	const length = expanded.reduce(
 		(combined, item) => leastCommonMultiple(combined, item.kick.length),
 		1
 	)
+	if (length > 8192) {
+		throw new RangeError("Combined drum cycle exceeds 8192 steps")
+	}
+
 	const composite = {} as DrumGroove
 	for (const lane of COMPOSITE_DRUM_LANES) {
 		composite[lane] = Array.from({ length }, (_, step) =>
-			selected.reduce((velocity, item) => {
+			expanded.reduce((velocity, item) => {
 				const sequence = item[lane]
 				return Array.isArray(sequence) && sequence.length
 					? Math.max(velocity, sequence[step % sequence.length])
@@ -100,6 +129,32 @@ export const createCompositeDrumGroove = (grooves: readonly DrumGroove[]): DrumG
 			}, 0)
 		)
 	}
+
+	if (annotated) {
+		const first = selected[0]
+		composite.stepsPerBar = Math.round(grids[0].quarterBeats * resolution)
+		composite.meter = first.meter
+		composite.groups = first.groups
+		composite.feel = first.feel
+		composite.feelOptions = first.feelOptions
+		composite.protectedLanes = [
+			...new Set(selected.flatMap((item) => item.protectedLanes ?? []))
+		]
+		if (first.timing) {
+			composite.timing = {
+				...first.timing,
+				...(first.timing.every !== undefined
+					? {
+							every: Math.round(
+								(first.timing.every * resolution) / grids[0].stepsPerBeat
+							)
+						}
+					: {}),
+				phase: Math.round(((first.timing.phase ?? 0) * resolution) / grids[0].stepsPerBeat)
+			}
+		}
+	}
+
 	return composite
 }
 

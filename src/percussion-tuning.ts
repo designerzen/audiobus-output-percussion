@@ -707,3 +707,59 @@ export function getSnareTonicRatio(triEnd: number, tonic?: number): number {
 
 /** The `tuningNote` that plays the kit `semitones` away from its original tuning (a 42 Hz kick). */
 export const getKitTuningNote = (semitones = 0): number => frequencyToNoteNumber(42) + semitones
+
+export function tuneKickOptions<
+	T extends {
+		triStart: number
+		triEnd: number
+		sineStart: number
+		sineApex: number
+		sineSustain: number
+		sineEnd: number
+	}
+>(options: T, tonic?: number): T {
+	if (tonic === undefined || !Number.isFinite(tonic)) {
+		return options
+	}
+	const ratio = getNearestPitchClassRatio(options.sineEnd, tonic)
+	return {
+		...options,
+		triStart: options.triStart * ratio,
+		triEnd: options.triEnd * ratio,
+		sineStart: options.sineStart * ratio,
+		sineApex: options.sineApex * ratio,
+		sineSustain: options.sineSustain * ratio,
+		sineEnd: options.sineEnd * ratio
+	}
+}
+
+export function tuneSnareOptions<T extends { triStart: number; triEnd: number }>(
+	options: T,
+	tonic?: number
+): T {
+	if (tonic === undefined || !Number.isFinite(tonic)) {
+		return options
+	}
+	const fifth = wrapPitchClass(tonic + 7)
+	const ratio = getNearestPitchClassRatio(options.triEnd, fifth)
+	return {
+		...options,
+		triStart: options.triStart * ratio,
+		triEnd: options.triEnd * ratio
+	}
+}
+
+export function tuneCowbellOptions<
+	T extends { fundamental: number; ratios: readonly number[]; tuningSemitones?: number }
+>(options: T, tonic?: number): T {
+	if (tonic === undefined || !Number.isFinite(tonic)) {
+		return options
+	}
+	const target = wrapPitchClass(tonic + (options.tuningSemitones ?? 0))
+	const firstPartial = options.fundamental * options.ratios[0]
+	const ratio = getNearestPitchClassRatio(firstPartial, target)
+	return {
+		...options,
+		ratios: options.ratios.map((partial) => partial * ratio)
+	}
+}
