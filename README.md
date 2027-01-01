@@ -60,4 +60,6 @@ pnpm build
 
 The demo has two pages: the studio (`index.html`) and the Voice Lab (`voices.html`), which lists every drum. The build writes both to `site/`.
 
+Kits named after a machine are tuned to recordings of it where they exist. `pnpm match <folder>` fits the synth's settings to a folder of recordings and writes `src/kits/measured-voices.ts`; the recordings themselves are never bundled. Run `pnpm levels` afterwards to balance the kits again.
+
 Licensed under AGPL-3.0-or-later.

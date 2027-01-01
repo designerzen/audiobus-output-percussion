@@ -62,6 +62,31 @@ const SHARED_PARTS = {
 	laserTom: -10
 }
 
+/**
+ * Drums that differ widely between kits measured from real machines, so those kits also balance
+ * them for themselves. Any without a target above are set as loud as the Studio kit's.
+ */
+const MEASURED_PARTS = [
+	"crash",
+	"crash2",
+	"china",
+	"splash",
+	"ride",
+	"ride2",
+	"cowbell",
+	"agogoHigh",
+	"agogoLow",
+	"bongoHigh",
+	"bongoLow",
+	"congaHigh",
+	"congaLow",
+	"congaMute",
+	"cabasa",
+	"maracas",
+	"tambourine"
+]
+
+const parts = Object.keys(KIT_PARTS)
 const root = resolve(import.meta.dirname, "..")
 const number = (value, digits) => Number(value.toFixed(digits)) || 0
 const median = (values) => values.toSorted((a, b) => a - b)[values.length >> 1]
@@ -74,6 +99,7 @@ const server = await createServer({
 	server: { host: "127.0.0.1", port: 0, hmr: false }
 })
 await server.listen()
+const { getMeasuredVoices } = await server.ssrLoadModule("/src/kits/measured.ts")
 const browser = await chromium.launch()
 
 /** Loads the drums afresh, so they use the tables written so far. */
@@ -116,6 +142,15 @@ const measureHits = (page, requests) =>
 		return results
 	}, requests)
 
+/** How loud a kit's drums are against its kick. */
+async function measureKit(page, kit, parts) {
+	const [kick, ...hits] = await measureHits(
+		page,
+		["kick", ...parts].map((part) => ({ kit, part }))
+	)
+	return hits.map((level) => level - kick)
+}
+
 const key = (name) => (/^[a-z]\w*$/i.test(name) ? name : JSON.stringify(name))
 const table = (name, comment, type, values) =>
 	`/** ${comment} */\nexport const ${name}: Readonly<Record<string, ${type}>> = {\n` +
@@ -144,9 +179,10 @@ const save = () =>
 				"number",
 				tables.voicings
 			),
-			`/** Drums each kit balances for itself, in the order of the rows below. */\nexport const KIT_BALANCE_PARTS: readonly string[] = [\n${Object.keys(
-				KIT_PARTS
-			)
+			`/** Drums kits balance for themselves, in the order of the rows below. Rows end early for kits not measured from a real machine. */\nexport const KIT_BALANCE_PARTS: readonly string[] = [\n${[
+				...parts,
+				...MEASURED_PARTS
+			]
 				.map((part) => `\t"${part}"`)
 				.join(",\n")}\n]`,
 			table(
@@ -173,15 +209,10 @@ try {
 		voicings: window.drums.voicings
 	}))
 
-	const parts = Object.keys(KIT_PARTS)
 	/** Each kit's drums, measured against its own kick. */
 	const offsets = {}
 	for (const kit of kitIds) {
-		const [kick, ...levels] = await measureHits(
-			page,
-			["kick", ...parts].map((part) => ({ kit, part }))
-		)
-		offsets[kit] = levels.map((level) => level - kick)
+		offsets[kit] = await measureKit(page, kit, parts)
 	}
 	const typical = parts.map((_, column) =>
 		median(Object.values(offsets).map((levels) => levels[column]))
@@ -194,13 +225,22 @@ try {
 		})
 	}
 	const shared = Object.keys(SHARED_PARTS)
-	const [kick, ...levels] = await measureHits(
-		page,
-		["kick", ...shared].map((part) => ({ kit: "default", part }))
-	)
+	const levels = await measureKit(page, "default", shared)
 	shared.forEach((part, index) => {
-		tables.shared[part] = number(SHARED_PARTS[part] - (levels[index] - kick), 1)
+		tables.shared[part] = number(SHARED_PARTS[part] - levels[index], 1)
 	})
+
+	const studio = await measureKit(page, "default", MEASURED_PARTS)
+	for (const kit of kitIds) {
+		if (Object.keys(getMeasuredVoices(kit)).length === 0) {
+			continue
+		}
+		const own = await measureKit(page, kit, MEASURED_PARTS)
+		MEASURED_PARTS.forEach((part, index) => {
+			const target = SHARED_PARTS[part] ?? studio[index]
+			tables.balance[kit].push(number(target - own[index], 1))
+		})
+	}
 
 	const voiced = await measureHits(
 		page,
@@ -236,8 +276,8 @@ try {
 				})
 				const loudness = (await drums.loudness(channels)) + 20
 				const peak = drums.decibels(Math.max(...channels.map(drums.peak))) + 20
-				// A quiet kit with tall peaks is only raised until they near full scale.
-				trims[kit] = Number(Math.min(target - loudness, -0.5 - peak).toFixed(1)) || 0
+				// A quiet kit with tall peaks is only raised until the ceiling just catches them.
+				trims[kit] = Number(Math.min(target - loudness, 1 - peak).toFixed(1)) || 0
 			}
 			return trims
 		}, KIT_LOUDNESS)

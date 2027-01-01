@@ -42,7 +42,8 @@
 		"type-check": "tsc --noEmit",
 		"test": "vitest run",
 		"test:rendered": "playwright test",
-		"levels": "node scripts/measure-levels.mjs"
+		"levels": "node scripts/measure-levels.mjs",
+		"match": "node scripts/match-kits.mjs"
 	},
 	"repository": {
 		"type": "git",

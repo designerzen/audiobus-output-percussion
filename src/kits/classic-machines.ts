@@ -1,5 +1,4 @@
 import { defineKit } from "../kit-builder.ts"
-import { legacyKit } from "./legacy-voices.ts"
 
 const ROLAND = "Roland and Boss"
 const LINN = "Linn and Akai"
@@ -14,7 +13,7 @@ const ALESIS = "Alesis"
 const RHYTHM_BOXES = "Early rhythm boxes"
 
 export const CLASSIC_KITS = [
-	legacyKit("808", ROLAND, "Roland TR-808", "Booming sine kick, snappy snare, ticking hats", {
+	defineKit("808", ROLAND, "Roland TR-808", "Booming sine kick, snappy snare, ticking hats", {
 		kick: { hz: 49, punch: 2.6, sweep: 0.06, length: 0.85, click: 0.3, sub: 1.1, hold: 0.75 },
 		snare: { hz: 180, tone: 3500, length: 0.3 },
 		hats: { bright: 10000, closed: 0.045, open: 0.34 },
@@ -26,7 +25,7 @@ export const CLASSIC_KITS = [
 		hands: { tune: 0.9, length: 1.2, bend: 1.1, slap: 0.1 },
 		shakers: { bright: 1.2, length: 0.6 }
 	}),
-	legacyKit("909", ROLAND, "Roland TR-909", "Punching analog kick under sampled cymbals", {
+	defineKit("909", ROLAND, "Roland TR-909", "Punching analog kick under sampled cymbals", {
 		kick: { hz: 52, punch: 4, sweep: 0.035, length: 0.32, click: 1.1, sub: 1 },
 		snare: { hz: 200, tone: 5500, length: 0.26 },
 		hats: { bright: 12500, closed: 0.05, open: 0.28 },
@@ -38,7 +37,7 @@ export const CLASSIC_KITS = [
 		hands: { tune: 0.95, length: 1, bend: 1.3, slap: 0.4 },
 		shakers: { bright: 1.25, length: 0.7 }
 	}),
-	legacyKit("707", ROLAND, "Roland TR-707", "Crisp, tidy early samples", {
+	defineKit("707", ROLAND, "Roland TR-707", "Crisp, tidy early samples", {
 		kick: { hz: 54, punch: 3, sweep: 0.03, length: 0.24, click: 1.2 },
 		snare: { hz: 215, tone: 4000, length: 0.28 },
 		hats: { bright: 10800, closed: 0.042, open: 0.22 },
@@ -48,7 +47,8 @@ export const CLASSIC_KITS = [
 		cowbell: { hz: 820, ratio: 0.7, length: 0.25 },
 		cymbals: { tune: 1.15, bright: 0.95, length: 0.9, wash: 1.8 },
 		hands: { tune: 1.05, length: 0.9, bend: 1.25, slap: 0.8 },
-		shakers: { bright: 1.1, length: 0.8 }
+		shakers: { bright: 1.1, length: 0.8 },
+		character: { bits: 8, companded: true, bandwidth: 13000 }
 	}),
 	defineKit("tr-606", ROLAND, "Roland TR-606", "Thin, tight and silvery", {
 		kick: { hz: 60, punch: 2.5, sweep: 0.028, length: 0.2, click: 0.55, sub: 0.85 },
@@ -97,7 +97,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1, bright: 1.1, length: 0.75 },
 		hands: { tune: 1, length: 1.05, bend: 1.24, slap: 1.2 },
 		shakers: { bright: 1.2, length: 0.95 },
-		character: { bits: 8, companded: true, bandwidth: 14000 }
+		character: { bits: 8, companded: true, bandwidth: 15000 }
 	}),
 	defineKit("tr-505", ROLAND, "Roland TR-505", "Small, cheap and full of attack", {
 		kick: { hz: 66, punch: 2.4, sweep: 0.04, length: 0.18, click: 0.85, sub: 0.75 },
@@ -122,7 +122,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1.15, bright: 0.85, length: 0.45, wash: 1.3 },
 		hands: { tune: 1.05, length: 0.8, bend: 1.2, slap: 1 },
 		shakers: { bright: 0.9, length: 0.8 },
-		character: { bits: 6, companded: true, bandwidth: 9000 }
+		character: { bits: 8, companded: true, bandwidth: 12500 }
 	}),
 	defineKit("cr-78", ROLAND, "Roland CR-78", "Snappy, close and quietly metallic", {
 		kick: { hz: 58, punch: 1.9, sweep: 0.022, length: 0.19, click: 0.35, sub: 1 },
@@ -314,10 +314,10 @@ export const CLASSIC_KITS = [
 			cymbals: { tune: 1, bright: 0.76, length: 0.4, wash: 1.8 },
 			hands: { tune: 0.88, length: 1.05, bend: 1.2, slap: 1.3 },
 			shakers: { bright: 0.85, length: 0.9 },
-			character: { bits: 7, companded: true }
+			character: { bits: 8, companded: true }
 		}
 	),
-	legacyKit("linn", LINN, "LinnDrum", "Warm, punchy eighties pop samples", {
+	defineKit("linn", LINN, "LinnDrum", "Warm, punchy eighties pop samples", {
 		kick: { hz: 56, punch: 2.4, sweep: 0.04, length: 0.28, click: 1.15, sub: 1 },
 		snare: { hz: 185, tone: 3400, length: 0.3 },
 		hats: { bright: 9000, closed: 0.048, open: 0.25 },
@@ -327,7 +327,8 @@ export const CLASSIC_KITS = [
 		cowbell: { hz: 740, ratio: 0.7, length: 0.28 },
 		cymbals: { tune: 1, bright: 0.85, length: 0.9, wash: 1.8 },
 		hands: { tune: 0.98, length: 1, bend: 1.15, slap: 1.1 },
-		shakers: { bright: 1, length: 1, level: 1.3 }
+		shakers: { bright: 1, length: 1, level: 1.3 },
+		character: { bits: 8, companded: true }
 	}),
 	defineKit("linn-9000", LINN, "Linn 9000", "A bigger, rounder LinnDrum with open toms", {
 		kick: { hz: 50, punch: 2.3, sweep: 0.065, length: 0.3, click: 0.95, sub: 0.95 },
@@ -353,7 +354,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.95, bright: 0.98, length: 1 },
 		hands: { tune: 0.9, length: 1.15, bend: 1.22, slap: 1.15 },
 		shakers: { bright: 0.98, length: 1.05 },
-		character: { bits: 10, bandwidth: 14500 }
+		character: { bits: 8, companded: true, bandwidth: 16000 }
 	}),
 	defineKit("mpc60", LINN, "Akai MPC60", "Thick twelve-bit swing-era hip hop", {
 		kick: { hz: 51, punch: 2.2, sweep: 0.055, length: 0.29, click: 1.05, sub: 1.05 },
@@ -378,7 +379,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.94, bright: 0.84, length: 0.85, wash: 1.2 },
 		hands: { tune: 0.93, length: 1, bend: 1.27, slap: 1.2 },
 		shakers: { bright: 0.88, length: 1 },
-		character: { bits: 8, bandwidth: 12000, drive: 1.5 }
+		character: { bits: 12, bandwidth: 18000 }
 	}),
 	defineKit("mpc3000", LINN, "Akai MPC3000", "Deep, clean lows and smoky tops", {
 		kick: { hz: 42, punch: 2.9, sweep: 0.07, length: 0.42, click: 0.7, sub: 1.1, hold: 0.88 },
@@ -429,7 +430,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.88, bright: 0.8, length: 0.8, wash: 1.4 },
 		hands: { tune: 0.92, length: 0.95, bend: 1.24, slap: 1.2 },
 		shakers: { bright: 0.8, length: 1.05 },
-		character: { bits: 7, companded: true, drive: 1.3 }
+		character: { bits: 8, companded: true }
 	}),
 	defineKit("oberheim-dx", OBERHEIM, "Oberheim DX", "The DMX's drier, tighter sibling", {
 		kick: { hz: 62, punch: 1.95, sweep: 0.05, length: 0.21, click: 1.2, sub: 0.85 },
@@ -454,7 +455,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1, bright: 0.87, length: 0.6, wash: 1.2 },
 		hands: { tune: 0.99, length: 0.8, bend: 1.2, slap: 1 },
 		shakers: { bright: 0.9, length: 0.85 },
-		character: { bits: 7, companded: true, bandwidth: 12500 }
+		character: { bits: 8, companded: true }
 	}),
 	defineKit("drumulator", EMU, "E-mu Drumulator", "Stadium-sized eighties drums on a budget", {
 		kick: { hz: 52, punch: 2.7, sweep: 0.08, length: 0.38, click: 1.05, sub: 0.95 },
@@ -479,7 +480,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.86, bright: 0.85, length: 0.95, wash: 1.6 },
 		hands: { tune: 0.86, length: 1.1, bend: 1.3, slap: 1 },
 		shakers: { bright: 0.78, length: 1.1 },
-		character: { bits: 7, companded: true, bandwidth: 10000 }
+		character: { bits: 8, companded: true, bandwidth: 13000 }
 	}),
 	defineKit("sp-12", EMU, "E-mu SP-12", "Ringing twelve-bit punch", {
 		kick: { hz: 55, punch: 2.5, sweep: 0.05, length: 0.27, click: 1.2, sub: 0.95 },
@@ -513,7 +514,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.98, bright: 0.72, length: 0.75, wash: 1.2 },
 		hands: { tune: 0.94, length: 0.95, bend: 1.3, slap: 1.4 },
 		shakers: { bright: 0.74, length: 0.95 },
-		character: { bits: 7, bandwidth: 9500, drive: 1.2 }
+		character: { bits: 12, bandwidth: 13000 }
 	}),
 	defineKit("sp-1200", EMU, "E-mu SP-1200", "Dark, crushed and dusty boom bap", {
 		kick: { hz: 53, punch: 2.1, sweep: 0.06, length: 0.31, click: 1.15, sub: 1.1 },
@@ -538,7 +539,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.9, bright: 0.62, length: 0.7, wash: 1.7 },
 		hands: { tune: 0.9, length: 0.85, bend: 1.26, slap: 1.3 },
 		shakers: { bright: 0.64, length: 0.9 },
-		character: { bits: 6, bandwidth: 7000, drive: 1.8 }
+		character: { bits: 12, bandwidth: 11000, drive: 1.2 }
 	}),
 	defineKit(
 		"drumtraks",
@@ -576,7 +577,7 @@ export const CLASSIC_KITS = [
 			cymbals: { tune: 1.18, bright: 0.9, length: 0.7, wash: 1.3 },
 			hands: { tune: 1.07, length: 0.85, bend: 1.26, slap: 1.2 },
 			shakers: { bright: 1.02, length: 0.85 },
-			character: { bits: 6, companded: true, bandwidth: 13000 }
+			character: { bits: 8, companded: true, bandwidth: 14000 }
 		}
 	),
 	defineKit(
@@ -608,7 +609,7 @@ export const CLASSIC_KITS = [
 			cymbals: { tune: 1.24, bright: 0.88, length: 0.65 },
 			hands: { tune: 1.12, length: 0.95, bend: 1.6, slap: 0.9 },
 			shakers: { bright: 0.96, length: 0.8 },
-			character: { bits: 7, companded: true, bandwidth: 11500 }
+			character: { bits: 8, companded: true, bandwidth: 12500 }
 		}
 	),
 	defineKit("minipops", KORG, "Korg Mini Pops", "Ticking preset rhythms with a rubbery kick", {
@@ -633,8 +634,7 @@ export const CLASSIC_KITS = [
 		cowbell: { hz: 1080, ratio: 0.8, length: 0.13, level: 0.7 },
 		cymbals: { tune: 1.4, bright: 0.75, length: 0.3, wash: 2.4, wave: "triangle" },
 		hands: { tune: 1.35, length: 0.8, bend: 1.01, slap: 0.05 },
-		shakers: { bright: 1.05, length: 0.9 },
-		character: { bandwidth: 9500 }
+		shakers: { bright: 1.05, length: 0.9 }
 	}),
 	defineKit("kpr-77", KORG, "Korg KPR-77", "Springy kick, pinched claps, tinny hats", {
 		kick: { hz: 50, punch: 3, sweep: 0.07, length: 0.3, click: 0.25, sub: 1 },
@@ -691,7 +691,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.9, bright: 0.72, length: 0.5, wash: 1.9 },
 		hands: { tune: 0.95, length: 0.7, bend: 1.25, slap: 1.3 },
 		shakers: { bright: 0.75, length: 0.9 },
-		character: { bits: 6, companded: true, bandwidth: 7200 }
+		character: { bits: 8, companded: true, bandwidth: 10500 }
 	}),
 	defineKit("volca-beats", KORG, "Korg Volca Beats", "Round analog lows under gritty PCM tops", {
 		kick: { hz: 45, punch: 3.4, sweep: 0.035, length: 0.55, click: 0.3, sub: 1.05, hold: 0.75 },
@@ -750,7 +750,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1.08, bright: 1.22, length: 1.1 },
 		hands: { tune: 1.06, length: 1.1, bend: 1.24, slap: 1.4 },
 		shakers: { bright: 1.25, length: 1 },
-		character: { bits: 11 }
+		character: { bits: 12 }
 	}),
 	defineKit("rx11", YAMAHA, "Yamaha RX11", "Dry, tight and precise", {
 		kick: { hz: 58, punch: 2.8, sweep: 0.03, length: 0.2, click: 1.05, sub: 0.8 },
@@ -775,7 +775,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1.14, bright: 1.04, length: 0.65 },
 		hands: { tune: 1.1, length: 0.8, bend: 1.18, slap: 1.2 },
 		shakers: { bright: 1.18, length: 0.75 },
-		character: { bits: 10, bandwidth: 13000 }
+		character: { bits: 12, bandwidth: 14000 }
 	}),
 	defineKit("ry30", YAMAHA, "Yamaha RY30", "Filtered, synthetic and slightly eerie", {
 		kick: { hz: 39, punch: 4.6, sweep: 0.12, length: 0.48, click: 0.45, sub: 1 },
@@ -831,8 +831,7 @@ export const CLASSIC_KITS = [
 			cowbell: { hz: 750, ratio: 0.6, length: 0.34 },
 			cymbals: { tune: 1, bright: 0.86, length: 0.7, wash: 2.4 },
 			hands: { tune: 0.85, length: 1.5, bend: 2.1, slap: 0.5 },
-			zaps: { tune: 0.85, length: 1.3, sweep: 1.4 },
-			character: { drive: 1.1 }
+			zaps: { tune: 0.85, length: 1.3, sweep: 1.4 }
 		}
 	),
 	defineKit("sds-9", SIMMONS, "Simmons SDS-9", "Sampled snare and kick over synthesised toms", {
@@ -892,7 +891,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 0.96, bright: 0.76, length: 0.6, wash: 1.5 },
 		hands: { tune: 0.98, length: 0.8, bend: 1.28, slap: 1.2 },
 		shakers: { bright: 0.82, length: 0.9 },
-		character: { bits: 7, companded: true, bandwidth: 8600 }
+		character: { bits: 8, companded: true, bandwidth: 10000 }
 	}),
 	defineKit("sk-1", CASIO, "Casio SK-1", "Mushy eight-bit samples from a toy", {
 		kick: {
@@ -925,7 +924,7 @@ export const CLASSIC_KITS = [
 		cymbals: { tune: 1.1, bright: 0.58, length: 0.32, wash: 2.4 },
 		hands: { tune: 1.24, length: 0.6, bend: 1.2, slap: 0.9 },
 		shakers: { bright: 0.65, length: 0.8 },
-		character: { bits: 5, companded: true, bandwidth: 4800, drive: 1.2 }
+		character: { bits: 8, companded: true, bandwidth: 14000 }
 	}),
 	defineKit("vl-1", CASIO, "Casio VL-Tone", "Three tiny blips: po, pi and sha", {
 		kick: {
@@ -960,7 +959,7 @@ export const CLASSIC_KITS = [
 		hands: { tune: 1.8, length: 0.4, bend: 1, slap: 0 },
 		shakers: { bright: 1.3, length: 0.4 },
 		zaps: { tune: 1.8, length: 0.4, wave: "square" },
-		character: { bits: 5, companded: true, bandwidth: 8500 }
+		character: { bandwidth: 15000 }
 	}),
 	defineKit("hr-16", ALESIS, "Alesis HR-16", "Crisp sixteen-bit studio drums", {
 		kick: { hz: 48, punch: 3.3, sweep: 0.045, length: 0.28, click: 0.85, sub: 0.9 },
@@ -1090,7 +1089,7 @@ export const CLASSIC_KITS = [
 			cymbals: { tune: 1.2, bright: 0.66, length: 0.36, wash: 2.7, wave: "triangle" },
 			hands: { tune: 1.2, length: 0.95, bend: 1.01, slap: 0.05 },
 			shakers: { bright: 0.9, length: 1.1 },
-			character: { bandwidth: 8000 }
+			character: { bandwidth: 13000 }
 		}
 	),
 	defineKit("sr-95", RHYTHM_BOXES, "Univox SR-95", "Lo-fi preset rhythms with a fizzy snare", {

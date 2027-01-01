@@ -7,6 +7,7 @@ import {
 	getVoiceFamily,
 	PercussionSynth
 } from "../index.ts"
+import { getMeasuredVoices } from "../src/kits/measured.ts"
 import { createMockContext } from "./mock-context.ts"
 
 describe("drum kit library", () => {
@@ -21,12 +22,32 @@ describe("drum kit library", () => {
 		}
 	})
 
-	it("keeps the first kits' kick, snare and hats so saved songs sound the same", () => {
-		const kit = getDrumKitPreset("909")
-		expect(kit.voices.kick).toMatchObject({ triStart: 160, triEnd: 55, sineStart: 200 })
-		expect(kit.voices.hatOpen).toMatchObject({ length: 0.28, bandpass: 13000 })
+	it("keeps the first house kits' kick, snare and hats so saved songs sound the same", () => {
+		const kit = getDrumKitPreset("acoustic")
+		expect(kit.voices.kick).toMatchObject({ triStart: 96, triEnd: 38, sineStart: 122 })
+		expect(kit.voices.hatClosed).toMatchObject({ length: 0.055 })
 		expect(kit.character).toBeUndefined()
 		expect(Object.keys(kit.voices).length).toBeGreaterThan(30)
+	})
+
+	it("tunes the TR-808 kick to the recorded machine, near 50 Hz", () => {
+		const { sineEnd } = getDrumKitPreset("808").voices.kick as { sineEnd: number }
+		expect(sineEnd).toBeGreaterThan(45)
+		expect(sineEnd).toBeLessThan(56)
+	})
+
+	it("fills in the drums a measured machine lacks, tuned in order", () => {
+		for (const { id } of DRUM_KIT_PRESETS) {
+			const voices = getMeasuredVoices(id)
+			if (voices.kick) {
+				expect(voices.kickAcoustic, id).toBeDefined()
+				expect(voices.hatPedal, id).toBeDefined()
+			}
+			if (voices.tomLow || voices.tomMid || voices.tomHigh) {
+				expect(voices.tomFloorLow, id).toBeDefined()
+				expect(voices.tomMidHigh, id).toBeDefined()
+			}
+		}
 	})
 
 	it("keeps every kit's hats audible: a low triangle has nothing left at the hat's filters", () => {

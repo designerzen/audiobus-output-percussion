@@ -98,7 +98,7 @@ export const MORE_KITS = [
 			cymbals: { tune: 0.95, bright: 0.8, length: 0.45, wash: 1.4 },
 			hands: { tune: 1, length: 0.8, bend: 1.08, slap: 0.35 },
 			shakers: { bright: 0.95, length: 0.85 },
-			character: { bandwidth: 10500 }
+			character: { bandwidth: 13000 }
 		}
 	),
 	defineKit("cr-5000", ROLAND, "Roland CR-5000 CompuRhythm", "Polite analog with a bouncy kick", {
@@ -156,7 +156,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.1, bright: 1.05, length: 0.6 },
 		hands: { tune: 1.1, length: 1.25, bend: 1.26, slap: 1.4 },
 		shakers: { bright: 1.15, length: 1.2, level: 1.2 },
-		character: { bits: 8, companded: true, bandwidth: 11500 }
+		character: { bits: 8, companded: true, bandwidth: 14000 }
 	}),
 	defineKit("dr-220", ROLAND, "Boss DR-220 Doctor Rhythm", "Crunchy, boxy and digital", {
 		kick: { hz: 63, punch: 2.8, sweep: 0.035, length: 0.2, click: 1, sub: 0.7 },
@@ -188,7 +188,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.2, bright: 0.78, length: 0.38, wash: 1.6 },
 		hands: { tune: 1.1, length: 0.65, bend: 1.3, slap: 1.1 },
 		shakers: { bright: 0.8, length: 0.7 },
-		character: { bits: 5, companded: true, bandwidth: 8000 }
+		character: { bits: 8, companded: true, bandwidth: 15000 }
 	}),
 	defineKit("dr-550", ROLAND, "Boss DR-550 Dr. Rhythm", "Glossy pop drums from a small box", {
 		kick: { hz: 48, punch: 2.9, sweep: 0.05, length: 0.3, click: 0.95, sub: 0.85 },
@@ -213,7 +213,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.04, bright: 1.08, length: 0.9 },
 		hands: { tune: 1.02, length: 1, bend: 1.22, slap: 1.1 },
 		shakers: { bright: 1.05, length: 1 },
-		character: { bits: 10, bandwidth: 15000 }
+		character: { bits: 12, bandwidth: 16000 }
 	}),
 	defineKit("xr10", AKAI, "Akai XR10", "Sharp early-nineties house and rock hits", {
 		kick: { hz: 54, punch: 3.8, sweep: 0.035, length: 0.31, click: 0.85, sub: 0.95 },
@@ -245,8 +245,7 @@ export const MORE_KITS = [
 		cowbell: { hz: 845, ratio: 0.66, length: 0.31 },
 		cymbals: { tune: 1.16, bright: 1.16, length: 0.8 },
 		hands: { tune: 1.03, length: 0.95, bend: 1.29, slap: 1 },
-		shakers: { bright: 1.28, length: 0.8 },
-		character: { bits: 10, bandwidth: 15500 }
+		shakers: { bright: 1.28, length: 0.8 }
 	}),
 	defineKit("kr-55", KORG, "Korg KR-55 Rhythm", "Hollow analog thump and a dry rattle", {
 		kick: { hz: 56, punch: 1.5, sweep: 0.06, length: 0.24, click: 0.2, sub: 1 },
@@ -279,8 +278,7 @@ export const MORE_KITS = [
 		cowbell: { hz: 700, ratio: 0.72, length: 0.25, level: 0.85 },
 		cymbals: { tune: 0.9, bright: 0.82, length: 0.5, wash: 1.7 },
 		hands: { tune: 0.92, length: 0.95, bend: 1.04, slap: 0.15 },
-		shakers: { bright: 0.92, length: 1.1 },
-		character: { bandwidth: 10000 }
+		shakers: { bright: 0.92, length: 1.1 }
 	}),
 	defineKit(
 		"ddm-220",
@@ -318,7 +316,7 @@ export const MORE_KITS = [
 			cymbals: { tune: 1.3, bright: 0.74, length: 0.4, wash: 1.5 },
 			hands: { tune: 1.16, length: 1.35, bend: 1.16, slap: 1.6 },
 			shakers: { bright: 0.85, length: 1.3, level: 1.25 },
-			character: { bits: 6, companded: true, bandwidth: 7600 }
+			character: { bits: 8, companded: true, bandwidth: 10500 }
 		}
 	),
 	defineKit("ddd-1", KORG, "Korg DDD-1", "Solid twelve-bit drums, a little dark", {
@@ -345,7 +343,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 0.92, bright: 0.9, length: 0.9 },
 		hands: { tune: 0.94, length: 1.05, bend: 1.26, slap: 1.15 },
 		shakers: { bright: 0.9, length: 1 },
-		character: { bits: 9, bandwidth: 11000 }
+		character: { bits: 12, bandwidth: 14000 }
 	}),
 	defineKit("er-1", KORG, "Korg Electribe ER-1", "Modelled bleeps, sweeps and pitched kicks", {
 		kick: { hz: 41, punch: 6.5, sweep: 0.09, length: 0.4, click: 0.35, sub: 1.05 },
@@ -431,7 +429,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.06, bright: 0.94, length: 0.6 },
 		hands: { tune: 1.04, length: 0.75, bend: 1.2, slap: 1 },
 		shakers: { bright: 1, length: 0.8 },
-		character: { bits: 9, bandwidth: 11000 }
+		character: { bits: 12, bandwidth: 14000 }
 	}),
 	defineKit("rx21", YAMAHA, "Yamaha RX21", "Plain, clicky and quick to decay", {
 		kick: { hz: 61, punch: 3.2, sweep: 0.022, length: 0.16, click: 0.9, sub: 0.8 },
@@ -464,7 +462,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.22, bright: 0.98, length: 0.42 },
 		hands: { tune: 1.14, length: 0.6, bend: 1.14, slap: 0.8 },
 		shakers: { bright: 1.12, length: 0.6 },
-		character: { bits: 8, companded: true, bandwidth: 12000 }
+		character: { bits: 12, bandwidth: 11000 }
 	}),
 	defineKit("mt-40", CASIO, "Casio MT-40", "Toy keyboard rock beat, soft and stubby", {
 		kick: { hz: 88, punch: 1.35, sweep: 0.035, length: 0.13, click: 0.2, sub: 1 },
@@ -515,7 +513,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 1.12, bright: 1, length: 1.2, wash: 1.4 },
 		hands: { tune: 1.08, length: 0.9, bend: 1.32, slap: 1 },
 		shakers: { bright: 1.08, length: 0.9 },
-		character: { bits: 8, companded: true, bandwidth: 12500 }
+		character: { bits: 8, companded: true, bandwidth: 15000 }
 	}),
 	defineKit("r-100", KAWAI, "Kawai R-100", "Weighty and warm, with a fat snare", {
 		kick: { hz: 49, punch: 2.6, sweep: 0.07, length: 0.33, click: 1, sub: 0.95 },
@@ -540,7 +538,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 0.88, bright: 0.92, length: 1 },
 		hands: { tune: 0.9, length: 1.1, bend: 1.3, slap: 1.1 },
 		shakers: { bright: 0.95, length: 1.1 },
-		character: { bits: 9, bandwidth: 13000, drive: 1 }
+		character: { bits: 8, companded: true, bandwidth: 15000 }
 	}),
 	defineKit("hr-16b", ALESIS, "Alesis HR-16B", "The HR-16 gone industrial: clanks and grit", {
 		kick: { hz: 45, punch: 5, sweep: 0.05, length: 0.34, click: 1.2, sub: 0.95 },
@@ -846,7 +844,7 @@ export const MORE_KITS = [
 		cymbals: { tune: 0.84, bright: 1.02, length: 0.95, wash: 1.8 },
 		hands: { tune: 0.78, length: 1.4, bend: 2.4, slap: 1 },
 		zaps: { tune: 0.75, length: 1.4, sweep: 1.7, wave: "sawtooth" },
-		character: { bits: 7, companded: true, bandwidth: 13500 }
+		character: { bits: 8, companded: true, bandwidth: 13500 }
 	}),
 	defineKit("sds-8", SIMMONS, "Simmons SDS 8", "Leaner hexagon kit with quick pitch drops", {
 		kick: { hz: 63, punch: 3.6, sweep: 0.07, length: 0.23, click: 0.7, sub: 0.95 },

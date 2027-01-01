@@ -27,6 +27,8 @@ export interface KickOptions {
 	clickLevel?: number
 	/** Optional beater click bandpass center frequency in Hz (800–10000, default 3200). */
 	clickTone?: number
+	/** Seconds the beater noise lasts (default 0.016). */
+	clickLength?: number
 	/** Optional per-kick analog harmonic drive (1–8, default 1). */
 	kickDrive?: number
 }
@@ -271,6 +273,8 @@ export interface ClackOptions {
 	bandpass: number
 	bandpassQ: number
 	highpass: number
+	/** Noise struck with the tones, as a share of them (default 0). */
+	noiseLevel?: number
 	triggerAt: number
 }
 
@@ -447,6 +451,8 @@ export interface TomOptions {
 	stickLevel?: number
 	/** Optional stick impact bandpass frequency in Hz (800–8000, default 2800). */
 	stickTone?: number
+	/** Seconds the stick or skin noise lasts (default 0.018). */
+	stickLength?: number
 	triggerAt: number
 }
 
@@ -1350,8 +1356,24 @@ export const COWBELL_PRESETS: Readonly<Record<string, CowbellOptions>> = {
 	}
 }
 
+export interface CowbellVoiceOptions {
+	name: string
+	startFrequency: number
+	endFrequency: number
+	bandpassStart: number
+	bandpassEnd: number
+	bandpassQ: number
+	length: number
+	outputGain: number
+	/** Level of the low mode against the high one (default 1). */
+	lowLevel?: number
+	/** Seconds the clank takes to fall to `sustain`, where a slower ring takes over. */
+	decay?: number
+	sustain?: number
+}
+
 /** The two square-wave modes and falling filter of the GM cowbell. */
-export const COWBELL_VOICE = Object.freeze({
+export const COWBELL_VOICE: Readonly<CowbellVoiceOptions> = Object.freeze({
 	name: "Cowbell",
 	startFrequency: 800,
 	endFrequency: 540,

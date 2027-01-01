@@ -217,6 +217,18 @@ export class PercussionRecipes {
 					0
 				)
 			}
+			if (clack.noiseLevel) {
+				play(
+					noise(),
+					[
+						filter("bandpass", clack.bandpass, Math.min(2, clack.bandpassQ)),
+						filter("highpass", clack.highpass)
+					],
+					clack.length * scale,
+					clack.outputGain * clack.noiseLevel,
+					0
+				)
+			}
 			return
 		}
 		const clap = customised(CLAP_PRESETS[part])
@@ -309,7 +321,7 @@ export class PercussionRecipes {
 						filter("bandpass", stickTone, 1.4),
 						filter("highpass", Math.max(300, stickTone * 0.35))
 					],
-					Math.min(length, 0.018 * scale),
+					Math.min(length, (tom.stickLength ?? 0.018) * scale),
 					tom.stickLevel * 0.45 * (0.65 + velocity * 0.35),
 					0.0004
 				)

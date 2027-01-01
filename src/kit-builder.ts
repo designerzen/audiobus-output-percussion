@@ -1,4 +1,5 @@
 import type { KitCharacter } from "./kit-character.ts"
+import { getMeasuredVoices } from "./kits/measured.ts"
 import {
 	CLACK_PRESETS,
 	CLAP_PRESETS,
@@ -191,6 +192,11 @@ function bounded<T extends object>(part: string, voice: T): T {
 	}
 	return voice
 }
+
+const boundedAll = (voices: KitVoices): KitVoices =>
+	Object.fromEntries(
+		Object.entries(voices).map(([part, voice]) => [part, bounded(part, { ...voice })])
+	)
 
 function buildKick(design: KickDesign): Partial<KickOptions> {
 	const { hz, punch, sweep, length, click = 0.6, sub = 0.9, hold = 0.82, wave = "sine" } = design
@@ -434,7 +440,10 @@ export interface DrumKitDefinition<Id extends string = string> {
 	readonly voices: KitVoices
 }
 
-/** A kit whose drums are only worked out once somebody plays it. */
+/**
+ * A kit whose drums are only worked out once somebody plays it. Drums measured from the real
+ * machine replace the ones its design describes.
+ */
 export function defineKit<const Id extends string>(
 	id: Id,
 	maker: string,
@@ -451,9 +460,10 @@ export function defineKit<const Id extends string>(
 		description,
 		...(character ? { character: Object.freeze(character) } : {}),
 		get voices() {
-			return (voices ??= Object.freeze(
-				typeof design === "function" ? design() : buildKitVoices(design)
-			))
+			return (voices ??= Object.freeze({
+				...(typeof design === "function" ? design() : buildKitVoices(design)),
+				...boundedAll(getMeasuredVoices(id))
+			}))
 		}
 	})
 }

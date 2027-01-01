@@ -14,6 +14,7 @@ import {
 	HAT_VOICE_PRESETS,
 	KICK_PRESETS,
 	SNARE_PRESETS,
+	type CowbellVoiceOptions,
 	type HatVoiceOptions,
 	type KickOptions,
 	type SnareOptions
@@ -1276,7 +1277,7 @@ export class PercussionSynth implements IPercussionOutput {
 			clickHp.frequency.setValueAtTime(Math.min(nyquist, Math.max(120, clickTone * 0.28)), at)
 			clickSource.connect(clickBp)
 			clickBp.connect(clickHp)
-			const clickLength = Math.max(0.015, 0.016 * scale)
+			const clickLength = Math.max(0.015, (preset.clickLength ?? 0.016) * scale)
 			const clickPeak = positive(
 				velocity *
 					preset.clickLevel *
@@ -1639,7 +1640,7 @@ export class PercussionSynth implements IPercussionOutput {
 	): void {
 		const voice = applyVoiceParameters(
 			part,
-			this.kitVoice<typeof COWBELL_VOICE>(part) ?? COWBELL_VOICE,
+			this.kitVoice<CowbellVoiceOptions>(part) ?? COWBELL_VOICE,
 			this.customVoices.get(part)
 		)
 		const duration = Math.max(0.02, voice.length * scale)
@@ -1658,10 +1659,34 @@ export class PercussionSynth implements IPercussionOutput {
 			const source = this.context.createOscillator()
 			source.type = "square"
 			setStartFrequency(source.frequency, frequency * pitchScale, at)
-			source.connect(bandpass)
 			return source
 		})
-		this.voiceGroup(oscillators, [bandpass], part, at, velocity * voice.outputGain, duration)
+		const low = this.context.createGain()
+		low.gain.value = voice.lowLevel ?? 1
+		oscillators[0].connect(bandpass)
+		oscillators[1].connect(low)
+		low.connect(bandpass)
+		const peak = positive(velocity * voice.outputGain)
+		const { decay, sustain } = voice
+		this.voiceGroup(
+			oscillators,
+			[low, bandpass],
+			part,
+			at,
+			peak,
+			duration,
+			decay && sustain
+				? (gain) => {
+						gain.setValueAtTime(0, at)
+						gain.linearRampToValueAtTime(peak, at + 0.001)
+						gain.exponentialRampToValueAtTime(
+							positive(peak * sustain),
+							at + Math.min(duration * 0.9, 0.001 + decay * scale)
+						)
+						gain.exponentialRampToValueAtTime(FLOOR, at + duration)
+					}
+				: undefined
+		)
 	}
 
 	/** Steady noise. `voiceGroup` starts looped sources at a random point, so hits differ. */
